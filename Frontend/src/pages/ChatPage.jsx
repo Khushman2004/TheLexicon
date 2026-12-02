@@ -85,7 +85,10 @@ export default function ChatPage({ token, currentUserId }) {
           : conversation
       )));
       if (message.conversationId === activeIdRef.current) {
-        setMessages((current) => appendUnique(current, message));
+        setMessages((current) => appendUnique(
+          current.filter((item) => item.conversationId === activeIdRef.current),
+          message,
+        ));
       }
     });
     return () => {
@@ -102,14 +105,21 @@ export default function ChatPage({ token, currentUserId }) {
   }, [activeId, socketStatus]);
 
   useEffect(() => {
+    setMessages([]);
+    setDraft("");
     if (!activeId) {
-      setMessages([]);
       return undefined;
     }
     let active = true;
     setError("");
     chatApi.listMessages(token, activeId)
-      .then((result) => active && setMessages((current) => mergeMessages(current, result)))
+      .then((result) => {
+        if (!active) return;
+        setMessages((current) => mergeMessages(
+          current.filter((message) => message.conversationId === activeId),
+          result,
+        ));
+      })
       .catch((requestError) => active && setError(requestError.message))
       .finally(() => active && setPending(false));
     return () => { active = false; };
@@ -134,9 +144,14 @@ export default function ChatPage({ token, currentUserId }) {
       if (!result?.ok) {
         setError(result?.error || "Message could not be sent.");
       } else {
-        setMessages((current) => appendUnique(current, result.message));
+        if (result.message.conversationId === activeIdRef.current) {
+          setMessages((current) => appendUnique(
+            current.filter((item) => item.conversationId === activeIdRef.current),
+            result.message,
+          ));
+        }
         setConversations((current) => current.map((conversation) => (
-          conversation.id === activeId
+          conversation.id === result.message.conversationId
             ? { ...conversation, lastMessage: body, lastMessageAt: result.message.createdAt, lastSenderId: currentUserId }
             : conversation
         )));

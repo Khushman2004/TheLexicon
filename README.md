@@ -43,9 +43,12 @@ For a SQL Server Express instance named `SQLEXPRESS`, apply the database script 
 cd D:\Lexicon\TheLexicon\Backend\LibraryService
 npm install
 npm run db:setup
+npm run db:seed
 ```
 
 The setup uses the current `DB_SERVER` and `DB_NAME` settings, creates or updates the database, preserves existing data, and is safe to rerun. SQL Server Management Studio is not required.
+
+The seed command creates repeatable local demo accounts and realistic sample library, social, community, and chat activity. Sign in as `lexicon_demo` with `LexiconDemo123!` (or any of the other seeded users listed in [`Backend/LibraryService/README.md`](Backend/LibraryService/README.md)). Set `SEED_DEMO_PASSWORD` before running `npm run db:seed` to choose another password for newly inserted seed accounts. The default credentials and public sample profiles are for local development only, not production.
 
 ### 2. Start all backend services
 

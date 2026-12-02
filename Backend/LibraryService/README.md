@@ -13,6 +13,14 @@ npm start
 
 `npm run db:setup` executes `../../Db/TheLexicon.sql` in batches using Node.js. The setup connects to `master` to create `TheLexicon`, then applies the schema. It preserves data and is safe to rerun; SQL Server Management Studio is not required.
 
+To add repeatable local demo accounts and sample library, social, community, and chat data, run:
+
+```powershell
+npm run db:seed
+```
+
+Sign in with `lexicon_demo` and the default password `LexiconDemo123!`. The same password works for the other seeded accounts: `maya_reads`, `arun_writes`, and `elena_poetry`. Set `SEED_DEMO_PASSWORD` before running the command to choose a different password for newly inserted seed accounts. Existing accounts are not reset. These public demo profiles and their sample content are for local development only; do not use the default password or seed data in production.
+
 By default, the service uses the supplied SQL Express Windows-auth connection (`Server=localhost\SQLEXPRESS;Database=TheLexicon;Trusted_Connection=True;`). Configure another server/database with `DB_SERVER` and `DB_NAME`, or select an installed ODBC driver with `DB_ODBC_DRIVER`. Windows integrated authentication uses `msnodesqlv8`. If npm falls back to compiling its native driver, install Visual Studio C++ Build Tools with the **Desktop development with C++** workload; the service pins `node-gyp` for newer Visual Studio versions. SQL requests time out after 30 seconds by default; set `DB_REQUEST_TIMEOUT_MS` to another positive millisecond value if needed.
 
 The service listens on `http://localhost:5001` by default. Set `PORT` to use a different port. Start AuthService on port 5000; NetworkService on 5002 and ChatService on 5003 can also use the shared database. All services must use the same database so they can validate AuthService bearer tokens. Local frontend development uses the Vite proxy. For direct browser access from a deployed frontend, set `CORS_ORIGINS` to a comma-separated allowlist of exact frontend origins.
