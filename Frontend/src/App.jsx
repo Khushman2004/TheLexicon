@@ -5,12 +5,14 @@ import {
   Bookmark,
   Check,
   Users,
+  ChevronDown,
   ChevronRight,
-  Compass,
   Feather,
   LogOut,
   MessageCircle,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   UserRound,
   X,
@@ -38,6 +40,7 @@ import NotificationsPage from "./pages/NotificationsPage.jsx";
 import CommunityPage from "./pages/CommunityPage.jsx";
 
 const TOKEN_KEY = "the-lexicon-token";
+const SIDEBAR_COLLAPSED_KEY = "the-lexicon-sidebar-collapsed";
 
 export default function App() {
   return (
@@ -52,6 +55,7 @@ function AppSession() {
   const location = useLocation();
   const locationRef = useRef(location);
   locationRef.current = location;
+  const libraryMenuRef = useRef(null);
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState(null);
   const [authPending, setAuthPending] = useState(true);
@@ -62,6 +66,10 @@ function AppSession() {
   const [toast, setToast] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true",
+  );
+  const [libraryMenuOpen, setLibraryMenuOpen] = useState(false);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const libraryId = location.pathname.match(/^\/libraries\/(\d+)/)?.[1] ?? null;
   const activeLibrary = libraries.find((library) => String(library.id) === libraryId) ?? null;
@@ -151,6 +159,29 @@ function AppSession() {
     };
   }, [token, location.pathname]);
 
+  useEffect(() => {
+    setLibraryMenuOpen(false);
+    setMobileNavOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!libraryMenuOpen) return undefined;
+    function handlePointerDown(event) {
+      if (libraryMenuRef.current && !libraryMenuRef.current.contains(event.target)) {
+        setLibraryMenuOpen(false);
+      }
+    }
+    function handleKeyDown(event) {
+      if (event.key === "Escape") setLibraryMenuOpen(false);
+    }
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [libraryMenuOpen]);
+
   async function handleAuthenticate(mode, details) {
     const result = mode === "register"
       ? await authApi.register(details)
@@ -236,58 +267,51 @@ function AppSession() {
   if (!token || !user) return <AuthPage onAuthenticate={handleAuthenticate} />;
 
   const firstName = user.fullName?.trim().split(/\s+/)[0] || user.username;
+  const currentSectionLabel = activeLibrary?.name ?? (
+    location.pathname.startsWith("/community") ? "Community"
+      : location.pathname.startsWith("/discover") ? "Discover"
+        : location.pathname === "/saved" ? "Saved shelves"
+          : location.pathname.startsWith("/notifications") ? "Notifications"
+            : location.pathname.startsWith("/messages") ? "Messages"
+              : location.pathname === "/network" ? "People & libraries"
+                : location.pathname.startsWith("/profile") ? "Your profile"
+                  : "Your libraries"
+  );
+
+  function toggleSidebarCollapsed() {
+    setSidebarCollapsed((current) => {
+      const next = !current;
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
+      return next;
+    });
+  }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       {mobileNavOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
       <aside className={`sidebar ${mobileNavOpen ? "sidebar-open" : ""}`}>
         <div className="sidebar-brand">
           <div className="brand-mark"><Feather size={19} /></div>
           <div><span>the lexicon</span><small>A HOME FOR IDEAS</small></div>
+          <button
+            className="icon-button sidebar-collapse-button"
+            onClick={toggleSidebarCollapsed}
+            aria-label="Collapse sidebar"
+            title="Collapse sidebar"
+          >
+            <PanelLeftClose size={17} />
+          </button>
           <button className="icon-button mobile-close" onClick={() => setMobileNavOpen(false)} aria-label="Close menu"><X size={18} /></button>
         </div>
 
-        <div className="library-section">
-          <div className="sidebar-label-row">
-            <span className="sidebar-label">YOUR LIBRARIES</span>
-            <button className="sidebar-add" onClick={() => setDialog({ type: "library" })} aria-label="Create a library"><Plus size={15} /></button>
-          </div>
-          <Link className={`category-nav-item discover-nav-item ${location.pathname.startsWith("/discover") ? "selected" : ""}`} to="/discover" onClick={() => setMobileNavOpen(false)}>
-            <Compass size={16} strokeWidth={1.8} /><span>Discover public</span><ChevronRight className="nav-chevron" size={14} />
-          </Link>
+        <div className="sidebar-section sidebar-nav-section">
+          <span className="sidebar-label">YOUR NETWORK</span>
           <nav className="social-nav" aria-label="Your network">
             <Link className={`category-nav-item ${location.pathname === "/network" ? "selected" : ""}`} to="/network" onClick={() => setMobileNavOpen(false)}><Users size={16} /><span>People & libraries</span></Link>
             <Link className={`category-nav-item ${location.pathname.startsWith("/community") ? "selected" : ""}`} to="/community" onClick={() => setMobileNavOpen(false)}><Users size={16} /><span>Community</span></Link>
-            <Link className={`category-nav-item ${location.pathname === "/saved" ? "selected" : ""}`} to="/saved" onClick={() => setMobileNavOpen(false)}><Bookmark size={16} /><span>Saved shelves</span></Link>
             <Link className={`category-nav-item ${location.pathname.startsWith("/messages") ? "selected" : ""}`} to="/messages" onClick={() => setMobileNavOpen(false)}><MessageCircle size={16} /><span>Messages</span></Link>
-            <Link className={`category-nav-item notification-nav-item ${location.pathname.startsWith("/notifications") ? "selected" : ""}`} to="/notifications" onClick={() => setMobileNavOpen(false)}>
-              <Bell size={16} /><span>Notifications</span>
-              {unreadNotifications > 0 && <span className="notification-badge">{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}
-            </Link>
             <Link className={`category-nav-item ${location.pathname.startsWith("/profile") ? "selected" : ""}`} to="/profile" onClick={() => setMobileNavOpen(false)}><UserRound size={16} /><span>Your profile</span></Link>
           </nav>
-          <div className="library-list">
-            {libraries.map((library, index) => (
-              <Link
-                className={`library-nav-item ${activeLibrary?.id === library.id ? "selected" : ""}`}
-                key={library.id}
-                to={`/libraries/${library.id}`}
-                onClick={() => setMobileNavOpen(false)}
-              >
-                <span className={`library-bookmark bookmark-${index % 4}`}><BookMarked size={15} /></span>
-                <span className="library-nav-name">{library.name}</span>
-                {activeLibrary?.id === library.id && <span className="nav-active-dot" />}
-              </Link>
-            ))}
-            {!loadingLibraries && libraries.length === 0 && (
-              <button className="empty-library-link" onClick={() => setDialog({ type: "library" })}>
-                <Plus size={15} /> Create your first library
-              </button>
-            )}
-          </div>
-          <button className="new-library-button" onClick={() => setDialog({ type: "library" })}>
-            <Plus size={15} /> New library
-          </button>
         </div>
 
         {activeLibrary && (
@@ -328,11 +352,108 @@ function AppSession() {
 
       <main className="main-panel">
         <header className="topbar">
-          <button className="icon-button mobile-menu" onClick={() => setMobileNavOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
-          <div className="breadcrumb">
-            <Link to="/libraries">MY SPACE</Link><ChevronRight size={13} />
-            <strong>{activeLibrary?.name ?? (location.pathname.startsWith("/community") ? "Community" : location.pathname.startsWith("/discover") ? "Discover" : "Your libraries")}</strong>
+          <div className="topbar-left">
+            <button
+              className="icon-button sidebar-toggle-button"
+              onClick={toggleSidebarCollapsed}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            </button>
+            <button className="icon-button mobile-menu" onClick={() => setMobileNavOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
+            <div className="breadcrumb">
+              <Link to="/libraries">MY SPACE</Link><ChevronRight size={13} />
+              <strong>{currentSectionLabel}</strong>
+            </div>
           </div>
+
+          <nav className="topbar-nav" aria-label="Primary sections">
+            <div className="topbar-dropdown" ref={libraryMenuRef}>
+              <button
+                type="button"
+                className={`topbar-nav-item topbar-dropdown-trigger ${location.pathname.startsWith("/libraries") || libraryMenuOpen ? "selected" : ""}`}
+                aria-expanded={libraryMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setLibraryMenuOpen((current) => !current)}
+              >
+                <BookMarked size={15} />
+                <span className="topbar-library-label">{activeLibrary ? activeLibrary.name : "Libraries"}</span>
+                <ChevronDown size={13} className={`topbar-chevron ${libraryMenuOpen ? "open" : ""}`} />
+              </button>
+              {libraryMenuOpen && (
+                <div className="topbar-dropdown-menu" role="menu">
+                  <Link
+                    className={`topbar-dropdown-item ${location.pathname === "/libraries" ? "selected" : ""}`}
+                    to="/libraries"
+                    role="menuitem"
+                    onClick={() => setLibraryMenuOpen(false)}
+                  >
+                    <BookMarked size={14} />
+                    <span>All libraries</span>
+                  </Link>
+                  <div className="topbar-dropdown-divider" />
+                  <div className="topbar-dropdown-list">
+                    {libraries.map((library, index) => (
+                      <Link
+                        className={`topbar-dropdown-item ${activeLibrary?.id === library.id ? "selected" : ""}`}
+                        key={library.id}
+                        to={`/libraries/${library.id}`}
+                        role="menuitem"
+                        onClick={() => setLibraryMenuOpen(false)}
+                      >
+                        <span className={`library-bookmark bookmark-${index % 4}`}><BookMarked size={14} /></span>
+                        <span className="topbar-dropdown-name">{library.name}</span>
+                        {activeLibrary?.id === library.id && <span className="nav-active-dot" />}
+                      </Link>
+                    ))}
+                    {!loadingLibraries && libraries.length === 0 && (
+                      <div className="topbar-dropdown-empty">No libraries yet.</div>
+                    )}
+                  </div>
+                  <div className="topbar-dropdown-divider" />
+                  <button
+                    type="button"
+                    className="topbar-dropdown-item topbar-dropdown-action"
+                    role="menuitem"
+                    onClick={() => {
+                      setLibraryMenuOpen(false);
+                      setDialog({ type: "library" });
+                    }}
+                  >
+                    <Plus size={14} />
+                    <span>New library</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <Link
+              className={`topbar-nav-item ${location.pathname === "/saved" ? "selected" : ""}`}
+              to="/saved"
+              aria-label="Saved shelves"
+              title="Saved shelves"
+            >
+              <Bookmark size={15} />
+              <span className="topbar-nav-label">Saved shelves</span>
+            </Link>
+
+            <Link
+              className={`topbar-nav-item topbar-notification-item ${location.pathname.startsWith("/notifications") ? "selected" : ""}`}
+              to="/notifications"
+              aria-label="Notifications"
+              title="Notifications"
+            >
+              <Bell size={15} />
+              <span className="topbar-nav-label">Notifications</span>
+              {unreadNotifications > 0 && (
+                <span className="notification-badge topbar-notification-badge">
+                  {unreadNotifications > 99 ? "99+" : unreadNotifications}
+                </span>
+              )}
+            </Link>
+          </nav>
+
           <div className="topbar-right">
             <span className="date-display">{new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(new Date())}</span>
             <span className="topbar-divider" />
