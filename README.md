@@ -1,6 +1,6 @@
 # The Lexicon
 
-The Lexicon is a personal library for collecting words, phrases, reading notes, poetry, and research. It consists of a React frontend, four Node.js/Express backend services, and a Microsoft SQL Server database.
+The Lexicon is a personal library for collecting words, phrases, reading notes, poetry, and research. It consists of a React frontend, six Node.js/Express backend services, and a Microsoft SQL Server database.
 
 ## Features
 
@@ -14,7 +14,10 @@ The Lexicon is a personal library for collecting words, phrases, reading notes, 
   - **Custom models & research** for custom models, theories, and research notes
 - Search and sort entries; add, edit, and delete entries.
 - Open a reading space's **Words**, **Phrases**, and **Custom theories** sections to keep notes with the book, paper, or article.
+- Track reading status, progress, ratings, and reviews; structure notes into reusable blocks and templates.
 - Navigate using bookmarkable URLs and browser back/forward controls.
+- Review saved words and phrases with spaced repetition, daily goals, and streak tracking.
+- Publish public, follower, or subscriber-only posts and browse a personalized in-app feed.
 
 ## Technology
 
@@ -52,14 +55,14 @@ The seed command creates repeatable local demo accounts and realistic sample lib
 
 ### 2. Start all backend services
 
-After installing dependencies in each service folder, start all four services from PowerShell:
+After installing dependencies in each service folder, start all six services from PowerShell:
 
 ```powershell
 cd D:\Lexicon\TheLexicon
 .\Backend\start-all.ps1
 ```
 
-The script opens a separate terminal for AuthService, LibraryService, NetworkService, and ChatService so each service's output remains visible. Close each terminal window to stop its service. To set a non-default SQL Server instance, set `$env:DB_SERVER` in the same PowerShell window before running the script.
+The script opens a separate terminal for each service so its output remains visible. It runs the database setup first. Close each terminal window to stop its service. To set a non-default SQL Server instance, set `$env:DB_SERVER` in the same PowerShell window before running the script.
 
 To start services individually instead, use the commands below.
 
@@ -111,16 +114,36 @@ npm start
 
 It listens at `http://localhost:5003` by default. It provides persistent, live one-to-one chat and online presence for mutual followers.
 
-All four services must use the **same database**. If needed, set the SQL Server Express instance in each backend terminal:
+### 7. Start LearningService
+
+```powershell
+cd D:\Lexicon\TheLexicon\Backend\LearningService
+npm install
+npm start
+```
+
+LearningService listens on `http://localhost:5004` and provides daily goals, spaced-repetition cards, and review streaks.
+
+### 8. Start PublishingService
+
+```powershell
+cd D:\Lexicon\TheLexicon\Backend\PublishingService
+npm install
+npm start
+```
+
+PublishingService listens on `http://localhost:5005`. Free posts, feeds, reports, and moderation work without Stripe. Paid creator subscriptions require Stripe Connect configuration described in `Backend/PublishingService/README.md`.
+
+All six services must use the **same database**. If needed, set the SQL Server Express instance in each backend terminal:
 
 ```powershell
 $env:DB_SERVER = ".\SQLEXPRESS"
 npm start
 ```
 
-The environment variable applies only to that terminal session. NetworkService and ChatService reuse LibraryService's shared SQL adapter and do not install duplicate native SQL drivers.
+The environment variable applies only to that terminal session. NetworkService, ChatService, LearningService, and PublishingService reuse LibraryService's shared SQL adapter and do not install duplicate native SQL drivers.
 
-### 7. Start the frontend
+### 9. Start the frontend
 
 Open another PowerShell terminal:
 
@@ -130,9 +153,9 @@ npm install
 npm run dev
 ```
 
-Open the Vite URL shown in the terminal (normally `http://localhost:5173`). Vite proxies REST requests to all four services and `/socket.io` to ChatService.
+Open the Vite URL shown in the terminal (normally `http://localhost:5173`). Vite proxies REST requests to all six services and `/socket.io` to ChatService.
 
-### 8. Create an account and sign in
+### 10. Create an account and sign in
 
 Choose **Create account** in the app and enter a username, email, and password. Usernames must be 3–32 letters, numbers, or underscores; passwords must be 8–128 characters. Then sign in with that email and password. There is no preconfigured default account.
 
@@ -145,14 +168,14 @@ All backend services read these environment variables:
 | `DB_SERVER` | `localhost\SQLEXPRESS` | SQL Server instance |
 | `DB_NAME` | `TheLexicon` | Database name |
 | `DB_ODBC_DRIVER` | `ODBC Driver 17 for SQL Server` | Installed SQL Server ODBC driver |
-| `PORT` | `5000` Auth; `5001` Library; `5002` Network; `5003` Chat | Service port |
+| `PORT` | `5000` Auth; `5001` Library; `5002` Network; `5003` Chat; `5004` Learning; `5005` Publishing | Service port |
 
-LibraryService also supports `DB_REQUEST_TIMEOUT_MS` (default `30000`). All services use Windows trusted authentication and must use the same SQL Express instance and database.
+LibraryService also supports `DB_REQUEST_TIMEOUT_MS` (default `30000`). PublishingService supports `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `FRONTEND_URL`; leave Stripe keys unset to run free publishing only. All services use Windows trusted authentication and must use the same SQL Express instance and database.
 
 The frontend's [`Frontend/.env.example`](Frontend/.env.example) documents optional settings:
 
-- `AUTH_SERVICE_TARGET`, `LIBRARY_SERVICE_TARGET`, `NETWORK_SERVICE_TARGET`, and `CHAT_SERVICE_TARGET` override Vite proxy targets.
-- `VITE_AUTH_API_URL`, `VITE_LIBRARY_API_URL`, `VITE_NETWORK_API_URL`, and `VITE_CHAT_API_URL` set API origins for deployed builds. Leave them blank for local proxy development.
+- `*_SERVICE_TARGET` variables override Vite proxy targets.
+- `VITE_*_API_URL` variables set API origins for deployed builds. Leave them blank for local proxy development.
 
 For deployment, configure `CORS_ORIGINS` on all backend services to the exact frontend origin(s), comma-separated. ChatService must allow the frontend origin for Socket.IO. Do not use `*` for authenticated browser requests. Build the frontend after changing its `VITE_` variables.
 
@@ -164,7 +187,9 @@ For deployment, configure `CORS_ORIGINS` on all backend services to the exact fr
 │   ├── AuthService/       # Registration, login, sessions, user data
 │   ├── LibraryService/    # Libraries, entry types, ownership and authorization
 │   ├── NetworkService/    # Profiles, follows, discovery, private-library sharing
-│   └── ChatService/       # Persisted live chat and mutual-follower presence
+│   ├── ChatService/       # Persisted live chat and mutual-follower presence
+├── LearningService/   # Spaced repetition, goals, and review history
+└── PublishingService/ # Posts, paid subscriptions, reports, and moderation
 ├── Db/
 │   └── TheLexicon.sql     # Idempotent database/schema setup and updates
 ├── Frontend/
@@ -183,9 +208,11 @@ For deployment, configure `CORS_ORIGINS` on all backend services to the exact fr
 1. The frontend authenticates through AuthService. It stores the returned bearer token in browser local storage.
 2. AuthService verifies credentials and persists users and hashed session tokens. Tokens expire after 24 hours; only token hashes are stored.
 3. The frontend sends authenticated library requests to LibraryService. LibraryService checks the token against the shared database and scopes libraries and entries to the signed-in user.
-4. LibraryService stores typed content in `dbo.LibraryEntries`; parent-entry links represent reading-space sections and their contents.
+4. LibraryService stores typed content in `dbo.LibraryEntries`; it also stores block notes, revision snapshots, and book progress.
 5. NetworkService manages profiles and follow relationships. Private-library invitations are hashed, expire, and require owner approval before granting read-only access.
 6. ChatService validates shared sessions and mutual follows for every conversation and message. Socket.IO pushes persisted messages and mutual-follower presence.
+7. LearningService stores owner-scoped cards, review grades, goals, and streak history.
+8. PublishingService serves posts and feed access, gates paid posts on active subscriptions, processes Stripe webhooks, and provides admin report moderation.
 
 The main frontend routes are:
 
@@ -204,6 +231,9 @@ The main frontend routes are:
 | `/saved` | View saved public libraries and approved private shares |
 | `/share/:token` | Request owner-approved access to a private library |
 | `/messages` | Live conversations with mutual followers |
+| `/learning` | Daily goals, due learning cards, and review streaks |
+| `/publish` | Publish posts, discover creators, subscribe, and manage reports |
+| `/welcome` | First-run setup checklist |
 
 ## API overview
 
@@ -216,6 +246,7 @@ AuthService (`http://localhost:5000`):
 | `POST` | `/api/auth/login` | Sign in and receive a bearer token |
 | `GET` | `/api/auth/me` | Get the current user |
 | `POST` | `/api/auth/logout` | Revoke the current session |
+| `POST` | `/api/auth/onboarding` | Mark the first-run onboarding checklist complete |
 
 LibraryService (`http://localhost:5001`):
 
@@ -225,6 +256,10 @@ LibraryService (`http://localhost:5001`):
 | `GET`, `POST` | `/api/libraries` | List or create libraries |
 | `GET`, `PATCH` | `/api/libraries/:libraryId` | Get or rename a library |
 | `GET` | `/api/libraries/:libraryId/entries` | List root entries or entries under a numeric `parentId` |
+| `GET`, `PUT` | `/api/libraries/:libraryId/entries/:entryId/notes` | Read or save structured note blocks; each save snapshots the previous version |
+| `GET`, `POST` | `/api/libraries/entry-templates` | List or save reusable block templates |
+| `DELETE` | `/api/libraries/entry-templates/:templateId` | Delete one of your note templates |
+| `GET`, `PUT` | `/api/libraries/:libraryId/reading-spaces/:entryId/progress` | Read or update reading status, percent, rating, and review |
 | `GET`, `POST` | `/api/libraries/:libraryId/{words,phrases,idioms,books,papers,articles,poems,poetic-devices,plays,custom-models,theories,research,collections}` | List or create typed entries |
 | `GET`, `POST` | `/api/libraries/:libraryId/reading-spaces` | List or create books, papers, and articles as reading spaces |
 | `PATCH`, `DELETE` | `/api/libraries/:libraryId/:entryType/:entryId` | Update or delete a typed entry |
@@ -235,7 +270,11 @@ LibraryService (`http://localhost:5001`):
 | `GET` | `/api/libraries/shared/:libraryId` | Read a public or owner-approved shared library |
 | `GET` | `/api/libraries/shared/:libraryId/models/:modelKey/entries` | Read a public or explicitly shared model |
 
-NetworkService (`http://localhost:5002`) provides authenticated profile editing/search, follows, public library discovery and saving, owner-approved private-library invitations, and notifications. ChatService (`http://localhost:5003`) provides authenticated conversation history and mutual-follower-only Socket.IO messages and online presence; incoming messages create notifications. Their complete endpoint and event contracts are in the linked service READMEs below.
+NetworkService (`http://localhost:5002`) provides authenticated profile editing/search, follows, public library discovery and saving, owner-approved private-library invitations, and notifications. ChatService (`http://localhost:5003`) provides authenticated conversation history and mutual-follower-only Socket.IO messages and online presence; incoming messages create notifications.
+
+LearningService (`http://localhost:5004`) provides current-user learning cards, reviews, and daily goals under `/api/learning`.
+
+PublishingService (`http://localhost:5005`) provides the in-app feed, post creation, creator subscription checkout, and reporting/moderation APIs under `/api/publishing`. Stripe-hosted paid subscriptions require Connect onboarding plus a configured webhook; see its README. Content moderation requires an administrator account. For local setup, promote an account using `UPDATE dbo.Users SET IsAdmin = 1 WHERE Username = N'your_username';`.
 
 Except for `/health`, authenticated endpoints across LibraryService, NetworkService, and ChatService require `Authorization: Bearer <token>`; Socket.IO uses the same token in its handshake auth object. See the service READMEs for endpoint details and example payloads:
 
@@ -243,6 +282,8 @@ Except for `/health`, authenticated endpoints across LibraryService, NetworkServ
 - [`Backend/LibraryService/README.md`](Backend/LibraryService/README.md)
 - [`Backend/NetworkService/README.md`](Backend/NetworkService/README.md)
 - [`Backend/ChatService/README.md`](Backend/ChatService/README.md)
+- [`Backend/LearningService/README.md`](Backend/LearningService/README.md)
+- [`Backend/PublishingService/README.md`](Backend/PublishingService/README.md)
 - [`Frontend/README.md`](Frontend/README.md)
 
 ## Build and health checks
@@ -261,6 +302,8 @@ http://localhost:5000/health
 http://localhost:5001/health
 http://localhost:5002/health
 http://localhost:5003/health
+http://localhost:5004/health
+http://localhost:5005/health
 ```
 
 ## Troubleshooting
@@ -269,5 +312,5 @@ http://localhost:5003/health
 - **Native SQL driver install fails:** Use Node.js 22 or newer and install the Visual Studio C++ Build Tools workload if npm falls back to compiling the driver.
 - **Database not found or social tables missing:** Run `npm run db:setup` from `Backend\LibraryService` against the same SQL Server instance configured by `DB_SERVER`.
 - **Library API returns `500`:** Check the LibraryService terminal for the underlying error. Verify that it is running and uses the same server/database as AuthService.
-- **Frontend API request or chat connection fails:** Keep all four backend services running, check the Vite proxy targets, and confirm the backend ports.
+- **Frontend API request or chat connection fails:** Keep all six backend services running, check the Vite proxy targets, and confirm the backend ports.
 - **Sign-in or registration fails:** Confirm the database script was applied and check the AuthService terminal.

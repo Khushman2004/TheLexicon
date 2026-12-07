@@ -4,7 +4,9 @@ $services = @(
     "AuthService",
     "LibraryService",
     "NetworkService",
-    "ChatService"
+    "ChatService",
+    "LearningService",
+    "PublishingService"
 )
 
 $backendPath = $PSScriptRoot
@@ -44,3 +46,5 @@ Write-Host "Auth:    http://localhost:5000"
 Write-Host "Library: http://localhost:5001"
 Write-Host "Network: http://localhost:5002"
 Write-Host "Chat:    http://localhost:5003"
+Write-Host "Learning: http://localhost:5004"
+Write-Host "Publishing: http://localhost:5005"

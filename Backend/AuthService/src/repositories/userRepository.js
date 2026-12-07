@@ -10,6 +10,7 @@ const USER_COLUMNS = `
   Bio AS bio,
   AvatarUrl AS avatarUrl,
   IsPublic AS isPublic,
+  OnboardingCompletedAt AS onboardingCompletedAt,
   CreatedAt AS createdAt,
   UpdatedAt AS updatedAt`;
 
@@ -22,6 +23,7 @@ const SESSION_USER_COLUMNS = `
   u.Bio AS bio,
   u.AvatarUrl AS avatarUrl,
   u.IsPublic AS isPublic,
+  u.OnboardingCompletedAt AS onboardingCompletedAt,
   u.CreatedAt AS createdAt,
   u.UpdatedAt AS updatedAt`;
 
@@ -34,6 +36,7 @@ const INSERTED_USER_COLUMNS = `
   INSERTED.Bio AS bio,
   INSERTED.AvatarUrl AS avatarUrl,
   INSERTED.IsPublic AS isPublic,
+  INSERTED.OnboardingCompletedAt AS onboardingCompletedAt,
   INSERTED.CreatedAt AS createdAt,
   INSERTED.UpdatedAt AS updatedAt`;
 
@@ -89,6 +92,17 @@ export class UserRepository {
         SELECT @@ROWCOUNT AS deleted;`);
 
     return result.recordset[0].deleted === 1;
+  }
+
+  async completeOnboarding(userId) {
+    const result = await pool.request()
+      .input("userId", sql.Int, userId)
+      .query(`
+        UPDATE dbo.Users
+        SET OnboardingCompletedAt = COALESCE(OnboardingCompletedAt, SYSDATETIMEOFFSET())
+        OUTPUT INSERTED.OnboardingCompletedAt AS onboardingCompletedAt
+        WHERE Id = @userId;`);
+    return result.recordset[0]?.onboardingCompletedAt ?? null;
   }
 
   async findByEmail(email) {

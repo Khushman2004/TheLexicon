@@ -8,6 +8,7 @@ export class User {
     bio = null,
     avatarUrl = null,
     isPublic = true,
+    onboardingCompletedAt = null,
     createdAt = new Date(),
     updatedAt = new Date(),
   } = {}) {
@@ -19,6 +20,7 @@ export class User {
     this.bio = bio;
     this.avatarUrl = avatarUrl;
     this.isPublic = isPublic;
+    this.onboardingCompletedAt = onboardingCompletedAt ? new Date(onboardingCompletedAt) : null;
     this.createdAt = new Date(createdAt);
     this.updatedAt = new Date(updatedAt);
   }
@@ -33,6 +35,7 @@ export class User {
       bio: this.bio,
       avatarUrl: this.avatarUrl,
       isPublic: this.isPublic,
+      onboardingCompletedAt: this.onboardingCompletedAt?.toISOString() ?? null,
       createdAt: this.createdAt.toISOString(),
       updatedAt: this.updatedAt.toISOString(),
     };

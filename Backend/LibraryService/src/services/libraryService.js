@@ -24,6 +24,7 @@ const SECTION_CHILD_TYPES = new Map([
 const COMMUNITY_ENTRY_TYPES = new Set(
   Object.values(ENTRY_TYPES).filter((entryType) => !READING_SECTION_TYPES.includes(entryType)),
 );
+const NOTE_BLOCK_TYPES = new Set(["PARAGRAPH", "HEADING", "BULLET", "CHECKLIST", "QUOTE", "CALLOUT"]);
 
 export class LibraryService {
   constructor(libraryRepository) {
@@ -166,10 +167,99 @@ export class LibraryService {
     return this.libraryRepository.listAllEntries(userId, id, parentId);
   }
 
+  async getStructuredNotes(userId, libraryId, entryId) {
+    const library = readId(libraryId, "libraryId");
+    const entry = readId(entryId, "entryId");
+    await this.getLibrary(userId, library);
+    const notes = await this.libraryRepository.getStructuredNotes(userId, library, entry);
+    if (!notes) throw new HttpError(404, "Library entry not found.");
+    return notes;
+  }
+
+  async saveStructuredNotes(userId, libraryId, entryId, body) {
+    const library = readId(libraryId, "libraryId");
+    const entry = readId(entryId, "entryId");
+    await this.getLibrary(userId, library);
+    if (!body || typeof body !== "object" || Array.isArray(body) || !Array.isArray(body.blocks)) {
+      throw new HttpError(400, "blocks must be an array.");
+    }
+    const blocks = validateNoteBlocks(body.blocks);
+    const notes = await this.libraryRepository.saveStructuredNotes(userId, library, entry, blocks);
+    if (!notes) throw new HttpError(404, "Library entry not found.");
+    return notes;
+  }
+
+  async listEntryTemplates(userId) {
+    return this.libraryRepository.listEntryTemplates(userId);
+  }
+
+  async createEntryTemplate(userId, body) {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new HttpError(400, "Request body must be a JSON object.");
+    }
+    const name = readName(body, "name", "Template name", 100);
+    const blocks = validateNoteBlocks(body.blocks);
+    try {
+      return await this.libraryRepository.createEntryTemplate(userId, name, blocks);
+    } catch (error) {
+      if (error.number === 2601 || error.number === 2627) {
+        throw new HttpError(409, "A template with that name already exists.");
+      }
+      throw error;
+    }
+  }
+
+  async deleteEntryTemplate(userId, templateId) {
+    if (!(await this.libraryRepository.deleteEntryTemplate(userId, readId(templateId, "templateId")))) {
+      throw new HttpError(404, "Template not found.");
+    }
+  }
+
   async listReadingSpaces(userId, libraryId) {
     const id = readId(libraryId, "libraryId");
     await this.getLibrary(userId, id);
     return this.libraryRepository.listReadingSpaces(userId, id);
+  }
+
+  async getReadingProgress(userId, libraryId, entryId) {
+    const library = readId(libraryId, "libraryId");
+    const entry = readId(entryId, "entryId");
+    await this.getLibrary(userId, library);
+    const progress = await this.libraryRepository.getReadingProgress(userId, library, entry);
+    if (!progress) throw new HttpError(404, "Reading space not found.");
+    return progress;
+  }
+
+  async updateReadingProgress(userId, libraryId, entryId, body) {
+    const library = readId(libraryId, "libraryId");
+    const entry = readId(entryId, "entryId");
+    await this.getLibrary(userId, library);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new HttpError(400, "Request body must be a JSON object.");
+    }
+    const statuses = new Set(["TO_READ", "READING", "COMPLETED", "ON_HOLD", "DROPPED"]);
+    const status = body.status ?? "TO_READ";
+    const progressPercent = body.progressPercent ?? 0;
+    const rating = body.rating ?? null;
+    if (!statuses.has(status)) throw new HttpError(400, "Invalid reading status.");
+    if (!Number.isInteger(progressPercent) || progressPercent < 0 || progressPercent > 100) {
+      throw new HttpError(400, "progressPercent must be an integer from 0 to 100.");
+    }
+    if (status === "COMPLETED" && progressPercent !== 100) {
+      throw new HttpError(400, "Completed reading spaces must have 100% progress.");
+    }
+    if (rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) {
+      throw new HttpError(400, "rating must be an integer from 1 to 5 or null.");
+    }
+    const review = readOptionalText(body.review, "review", 4000);
+    const progress = await this.libraryRepository.updateReadingProgress(
+      userId,
+      library,
+      entry,
+      { status, progressPercent, rating, review },
+    );
+    if (!progress) throw new HttpError(404, "Reading space not found.");
+    return progress;
   }
 
   async createReadingSpace(userId, libraryId, body) {
@@ -403,6 +493,25 @@ export class LibraryService {
       throw new HttpError(400, "Entries can only be listed inside a reading space, its section, or a custom collection.");
     }
   }
+}
+
+function validateNoteBlocks(value) {
+  if (!Array.isArray(value) || value.length > 100) {
+    throw new HttpError(400, "blocks must contain no more than 100 items.");
+  }
+  let totalLength = 0;
+  return value.map((block, index) => {
+    if (!block || typeof block !== "object" || Array.isArray(block)
+      || !NOTE_BLOCK_TYPES.has(block.type)
+      || typeof block.content !== "string"
+      || !block.content.trim()
+      || block.content.length > 10000) {
+      throw new HttpError(400, `Block ${index + 1} has an invalid type or content.`);
+    }
+    totalLength += block.content.length;
+    if (totalLength > 100000) throw new HttpError(400, "Combined note content cannot exceed 100000 characters.");
+    return { type: block.type, content: block.content.trim() };
+  });
 }
 
 function readEntry(body, entryType) {

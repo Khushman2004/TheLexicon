@@ -151,6 +151,36 @@ export function createLibraryRoutes(authenticationService, libraryService) {
     response.json({ entries });
   });
 
+  router.get(ENDPOINTS.LIBRARIES.ENTRY_NOTES, async (request, response) => {
+    const notes = await libraryService.getStructuredNotes(
+      request.userId,
+      request.params.libraryId,
+      request.params.entryId,
+    );
+    response.json({ notes });
+  });
+  router.put(ENDPOINTS.LIBRARIES.ENTRY_NOTES, async (request, response) => {
+    const notes = await libraryService.saveStructuredNotes(
+      request.userId,
+      request.params.libraryId,
+      request.params.entryId,
+      request.body,
+    );
+    response.json({ notes });
+  });
+  router.get(ENDPOINTS.LIBRARIES.ENTRY_TEMPLATES, async (request, response) => {
+    response.json({ templates: await libraryService.listEntryTemplates(request.userId) });
+  });
+  router.post(ENDPOINTS.LIBRARIES.ENTRY_TEMPLATES, async (request, response) => {
+    response.status(201).json({
+      template: await libraryService.createEntryTemplate(request.userId, request.body),
+    });
+  });
+  router.delete(ENDPOINTS.LIBRARIES.ENTRY_TEMPLATE, async (request, response) => {
+    await libraryService.deleteEntryTemplate(request.userId, request.params.templateId);
+    response.status(204).end();
+  });
+
   router.get(ENDPOINTS.LIBRARIES.BY_ID, async (request, response) => {
     const library = await libraryService.getLibrary(request.userId, request.params.libraryId);
     response.json({ library });
@@ -168,6 +198,24 @@ export function createLibraryRoutes(authenticationService, libraryService) {
   router.get(ENDPOINTS.LIBRARIES.MODELS, async (request, response) => {
     const models = await libraryService.listModels(request.userId, request.params.libraryId);
     response.json({ models });
+  });
+
+  router.get(ENDPOINTS.LIBRARIES.READING_PROGRESS, async (request, response) => {
+    const progress = await libraryService.getReadingProgress(
+      request.userId,
+      request.params.libraryId,
+      request.params.entryId,
+    );
+    response.json({ progress });
+  });
+  router.put(ENDPOINTS.LIBRARIES.READING_PROGRESS, async (request, response) => {
+    const progress = await libraryService.updateReadingProgress(
+      request.userId,
+      request.params.libraryId,
+      request.params.entryId,
+      request.body,
+    );
+    response.json({ progress });
   });
 
   router.patch(`${ENDPOINTS.LIBRARIES.MODELS}${ENDPOINTS.LIBRARIES.MODEL_BY_ID}`, async (request, response) => {

@@ -8,7 +8,7 @@ export function createApp(authenticationService, libraryService) {
   const app = express();
 
   app.use(cors);
-  app.use(express.json({ limit: "10kb" }));
+  app.use(express.json({ limit: "256kb" }));
 
   app.get(ENDPOINTS.HEALTH, (_request, response) => {
     response.json({ service: "library", status: "ok" });

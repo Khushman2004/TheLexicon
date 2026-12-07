@@ -43,6 +43,13 @@ export function createAuthRoutes(authService) {
     response.json({ message: "Signed out successfully." });
   });
 
+  router.post(ENDPOINTS.AUTH.ONBOARDING, async (request, response) => {
+    const user = await getAuthenticatedUser(request, authService);
+    const onboardingCompletedAt = await authService.completeOnboarding(user.id);
+    if (!onboardingCompletedAt) throw new HttpError(404, "Account not found.");
+    response.json({ onboardingCompletedAt });
+  });
+
   return router;
 }
 

@@ -6,5 +6,6 @@ export const ENDPOINTS = Object.freeze({
     LOGIN: "/login",
     ME: "/me",
     LOGOUT: "/logout",
+    ONBOARDING: "/onboarding",
   }),
 });

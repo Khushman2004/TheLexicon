@@ -1008,6 +1008,413 @@ BEGIN
 END;
 GO
 
+/*
+    Product expansion: reading tracking, block-based notes, learning,
+    creator publishing/subscriptions, and account/content moderation.
+    All additions are guarded so the full setup script remains rerunnable.
+*/
+IF COL_LENGTH(N'dbo.Users', N'IsAdmin') IS NULL
+BEGIN
+    ALTER TABLE dbo.Users ADD IsAdmin BIT NOT NULL
+        CONSTRAINT DF_Users_IsAdmin DEFAULT (0) WITH VALUES;
+END;
+GO
+
+IF COL_LENGTH(N'dbo.Users', N'StripeAccountId') IS NULL
+    ALTER TABLE dbo.Users ADD StripeAccountId NVARCHAR(128) NULL;
+GO
+
+IF COL_LENGTH(N'dbo.Users', N'OnboardingCompletedAt') IS NULL
+    ALTER TABLE dbo.Users ADD OnboardingCompletedAt DATETIMEOFFSET(7) NULL;
+GO
+
+IF COL_LENGTH(N'dbo.Users', N'EmailVerifiedAt') IS NULL
+    ALTER TABLE dbo.Users ADD EmailVerifiedAt DATETIMEOFFSET(7) NULL;
+GO
+
+IF OBJECT_ID(N'dbo.LibraryEntryBlocks', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.LibraryEntryBlocks
+    (
+        Id INT IDENTITY(1,1) NOT NULL,
+        EntryId INT NOT NULL,
+        SortOrder INT NOT NULL,
+        BlockType NVARCHAR(24) NOT NULL,
+        Content NVARCHAR(MAX) NOT NULL,
+        UpdatedAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_LibraryEntryBlocks_UpdatedAt DEFAULT (SYSDATETIMEOFFSET()),
+        CONSTRAINT PK_LibraryEntryBlocks PRIMARY KEY CLUSTERED (Id),
+        CONSTRAINT FK_LibraryEntryBlocks_Entry FOREIGN KEY (EntryId)
+            REFERENCES dbo.LibraryEntries (Id) ON DELETE CASCADE,
+        CONSTRAINT UQ_LibraryEntryBlocks_Entry_Sort UNIQUE (EntryId, SortOrder),
+        CONSTRAINT CK_LibraryEntryBlocks_Type CHECK
+            (BlockType IN (N'PARAGRAPH', N'HEADING', N'BULLET', N'CHECKLIST', N'QUOTE', N'CALLOUT')),
+        CONSTRAINT CK_LibraryEntryBlocks_Content CHECK (LEN(LTRIM(RTRIM(Content))) > 0)
+    );
+END;
+GO
+
+IF OBJECT_ID(N'dbo.LibraryEntryRevisions', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.LibraryEntryRevisions
+    (
+        Id BIGINT IDENTITY(1,1) NOT NULL,
+        EntryId INT NOT NULL,
+        EditorUserId INT NOT NULL,
+        Title NVARCHAR(255) NOT NULL,
+        Content NVARCHAR(MAX) NULL,
+        BlocksJson NVARCHAR(MAX) NULL,
+        CreatedAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_LibraryEntryRevisions_CreatedAt DEFAULT (SYSDATETIMEOFFSET()),
+        CONSTRAINT PK_LibraryEntryRevisions PRIMARY KEY CLUSTERED (Id),
+        CONSTRAINT FK_LibraryEntryRevisions_Entry FOREIGN KEY (EntryId)
+            REFERENCES dbo.LibraryEntries (Id) ON DELETE CASCADE,
+        CONSTRAINT FK_LibraryEntryRevisions_Editor FOREIGN KEY (EditorUserId)
+            REFERENCES dbo.Users (Id)
+    );
+END;
+GO
+
+IF OBJECT_ID(N'dbo.LibraryEntryTemplates', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.LibraryEntryTemplates
+    (
+        Id INT IDENTITY(1,1) NOT NULL,
+        UserId INT NOT NULL,
+        Name NVARCHAR(100) NOT NULL,
+        BlocksJson NVARCHAR(MAX) NOT NULL,
+        CreatedAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_LibraryEntryTemplates_CreatedAt DEFAULT (SYSDATETIMEOFFSET()),
+        UpdatedAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_LibraryEntryTemplates_UpdatedAt DEFAULT (SYSDATETIMEOFFSET()),
+        CONSTRAINT PK_LibraryEntryTemplates PRIMARY KEY CLUSTERED (Id),
+        CONSTRAINT FK_LibraryEntryTemplates_User FOREIGN KEY (UserId)
+            REFERENCES dbo.Users (Id) ON DELETE CASCADE,
+        CONSTRAINT UQ_LibraryEntryTemplates_User_Name UNIQUE (UserId, Name),
+        CONSTRAINT CK_LibraryEntryTemplates_BlocksJson CHECK (ISJSON(BlocksJson) = 1)
+    );
+END;
+GO
+
+IF OBJECT_ID(N'dbo.ReadingProgress', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReadingProgress
+    (
+        UserId INT NOT NULL,
+        EntryId INT NOT NULL,
+        Status NVARCHAR(20) NOT NULL
+            CONSTRAINT DF_ReadingProgress_Status DEFAULT (N'TO_READ'),
+        ProgressPercent TINYINT NOT NULL
+            CONSTRAINT DF_ReadingProgress_ProgressPercent DEFAULT (0),
+        Rating TINYINT NULL,
+        Review NVARCHAR(4000) NULL,
+        StartedAt DATETIMEOFFSET(7) NULL,
+        CompletedAt DATETIMEOFFSET(7) NULL,
+        UpdatedAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_ReadingProgress_UpdatedAt DEFAULT (SYSDATETIMEOFFSET()),
+        CONSTRAINT PK_ReadingProgress PRIMARY KEY CLUSTERED (UserId, EntryId),
+        CONSTRAINT FK_ReadingProgress_User FOREIGN KEY (UserId)
+            REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_ReadingProgress_Entry FOREIGN KEY (EntryId)
+            REFERENCES dbo.LibraryEntries (Id) ON DELETE CASCADE,
+        CONSTRAINT CK_ReadingProgress_Status CHECK
+            (Status IN (N'TO_READ', N'READING', N'COMPLETED', N'ON_HOLD', N'DROPPED')),
+        CONSTRAINT CK_ReadingProgress_Percent CHECK (ProgressPercent BETWEEN 0 AND 100),
+        CONSTRAINT CK_ReadingProgress_Rating CHECK (Rating IS NULL OR Rating BETWEEN 1 AND 5)
+    );
+END;
+GO
+
+IF OBJECT_ID(N'dbo.LearningCards', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.LearningCards
+    (
+        Id INT IDENTITY(1,1) NOT NULL,
+        UserId INT NOT NULL,
+        SourceEntryId INT NOT NULL,
+        EaseFactor DECIMAL(4,2) NOT NULL
+            CONSTRAINT DF_LearningCards_EaseFactor DEFAULT (2.50),
+        IntervalDays INT NOT NULL
+            CONSTRAINT DF_LearningCards_IntervalDays DEFAULT (0),
+        Repetitions INT NOT NULL
+            CONSTRAINT DF_LearningCards_Repetitions DEFAULT (0),
+        DueAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_LearningCards_DueAt DEFAULT (SYSDATETIMEOFFSET()),
+        CreatedAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_LearningCards_CreatedAt DEFAULT (SYSDATETIMEOFFSET()),
+        CONSTRAINT PK_LearningCards PRIMARY KEY CLUSTERED (Id),
+        CONSTRAINT UQ_LearningCards_User_Source UNIQUE (UserId, SourceEntryId),
+        CONSTRAINT FK_LearningCards_User FOREIGN KEY (UserId)
+            REFERENCES dbo.Users (Id) ON DELETE CASCADE,
+        CONSTRAINT FK_LearningCards_SourceEntry FOREIGN KEY (SourceEntryId)
+            REFERENCES dbo.LibraryEntries (Id),
+        CONSTRAINT CK_LearningCards_EaseFactor CHECK (EaseFactor BETWEEN 1.30 AND 3.00),
+        CONSTRAINT CK_LearningCards_IntervalDays CHECK (IntervalDays >= 0),
+        CONSTRAINT CK_LearningCards_Repetitions CHECK (Repetitions >= 0)
+    );
+END;
+GO
+
+IF EXISTS
+(
+    SELECT 1 FROM sys.foreign_keys
+    WHERE parent_object_id = OBJECT_ID(N'dbo.LearningCards')
+      AND name = N'FK_LearningCards_SourceEntry'
+      AND delete_referential_action <> 0
+)
+BEGIN
+    ALTER TABLE dbo.LearningCards
+        DROP CONSTRAINT FK_LearningCards_SourceEntry;
+END;
+
+IF NOT EXISTS
+(
+    SELECT 1 FROM sys.foreign_keys
+    WHERE parent_object_id = OBJECT_ID(N'dbo.LearningCards')
+      AND name = N'FK_LearningCards_SourceEntry'
+)
+BEGIN
+    ALTER TABLE dbo.LearningCards
+        ADD CONSTRAINT FK_LearningCards_SourceEntry
+            FOREIGN KEY (SourceEntryId) REFERENCES dbo.LibraryEntries (Id);
+END;
+GO
+
+IF NOT EXISTS
+(
+    SELECT 1 FROM sys.indexes
+    WHERE object_id = OBJECT_ID(N'dbo.LearningCards')
+      AND name = N'IX_LearningCards_User_Due'
+)
+BEGIN
+    CREATE INDEX IX_LearningCards_User_Due
+        ON dbo.LearningCards (UserId, DueAt);
+END;
+GO
+
+IF OBJECT_ID(N'dbo.LearningReviews', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.LearningReviews
+    (
+        Id BIGINT IDENTITY(1,1) NOT NULL,
+        CardId INT NOT NULL,
+        UserId INT NOT NULL,
+        Grade NVARCHAR(12) NOT NULL,
+        ReviewedAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_LearningReviews_ReviewedAt DEFAULT (SYSDATETIMEOFFSET()),
+        CONSTRAINT PK_LearningReviews PRIMARY KEY CLUSTERED (Id),
+        CONSTRAINT FK_LearningReviews_Card FOREIGN KEY (CardId)
+            REFERENCES dbo.LearningCards (Id) ON DELETE CASCADE,
+        CONSTRAINT FK_LearningReviews_User FOREIGN KEY (UserId)
+            REFERENCES dbo.Users (Id),
+        CONSTRAINT CK_LearningReviews_Grade CHECK (Grade IN (N'AGAIN', N'HARD', N'GOOD', N'EASY'))
+    );
+END;
+GO
+
+IF EXISTS
+(
+    SELECT 1 FROM sys.foreign_keys
+    WHERE parent_object_id = OBJECT_ID(N'dbo.LearningReviews')
+      AND name = N'FK_LearningReviews_User'
+      AND delete_referential_action <> 0
+)
+BEGIN
+    ALTER TABLE dbo.LearningReviews
+        DROP CONSTRAINT FK_LearningReviews_User;
+END;
+
+IF NOT EXISTS
+(
+    SELECT 1 FROM sys.foreign_keys
+    WHERE parent_object_id = OBJECT_ID(N'dbo.LearningReviews')
+      AND name = N'FK_LearningReviews_User'
+)
+BEGIN
+    ALTER TABLE dbo.LearningReviews
+        ADD CONSTRAINT FK_LearningReviews_User
+            FOREIGN KEY (UserId) REFERENCES dbo.Users (Id);
+END;
+GO
+
+IF OBJECT_ID(N'dbo.LearningGoals', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.LearningGoals
+    (
+        UserId INT NOT NULL,
+        DailyTarget INT NOT NULL
+            CONSTRAINT DF_LearningGoals_DailyTarget DEFAULT (10),
+        UpdatedAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_LearningGoals_UpdatedAt DEFAULT (SYSDATETIMEOFFSET()),
+        CONSTRAINT PK_LearningGoals PRIMARY KEY CLUSTERED (UserId),
+        CONSTRAINT FK_LearningGoals_User FOREIGN KEY (UserId)
+            REFERENCES dbo.Users (Id) ON DELETE CASCADE,
+        CONSTRAINT CK_LearningGoals_DailyTarget CHECK (DailyTarget BETWEEN 1 AND 200)
+    );
+END;
+GO
+
+IF OBJECT_ID(N'dbo.PublicationPosts', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.PublicationPosts
+    (
+        Id INT IDENTITY(1,1) NOT NULL,
+        AuthorUserId INT NOT NULL,
+        Title NVARCHAR(200) NOT NULL,
+        Body NVARCHAR(MAX) NOT NULL,
+        Visibility NVARCHAR(16) NOT NULL
+            CONSTRAINT DF_PublicationPosts_Visibility DEFAULT (N'PUBLIC'),
+        IsPaid BIT NOT NULL
+            CONSTRAINT DF_PublicationPosts_IsPaid DEFAULT (0),
+        Status NVARCHAR(16) NOT NULL
+            CONSTRAINT DF_PublicationPosts_Status DEFAULT (N'DRAFT'),
+        PublishedAt DATETIMEOFFSET(7) NULL,
+        CreatedAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_PublicationPosts_CreatedAt DEFAULT (SYSDATETIMEOFFSET()),
+        UpdatedAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_PublicationPosts_UpdatedAt DEFAULT (SYSDATETIMEOFFSET()),
+        CONSTRAINT PK_PublicationPosts PRIMARY KEY CLUSTERED (Id),
+        CONSTRAINT FK_PublicationPosts_Author FOREIGN KEY (AuthorUserId)
+            REFERENCES dbo.Users (Id),
+        CONSTRAINT CK_PublicationPosts_Visibility CHECK (Visibility IN (N'PUBLIC', N'FOLLOWERS', N'SUBSCRIBERS')),
+        CONSTRAINT CK_PublicationPosts_Status CHECK (Status IN (N'DRAFT', N'PUBLISHED')),
+        CONSTRAINT CK_PublicationPosts_PaidVisibility CHECK (IsPaid = 0 OR Visibility = N'SUBSCRIBERS'),
+        CONSTRAINT CK_PublicationPosts_Title CHECK (LEN(LTRIM(RTRIM(Title))) > 0),
+        CONSTRAINT CK_PublicationPosts_Body CHECK (LEN(LTRIM(RTRIM(Body))) > 0)
+    );
+END;
+GO
+
+IF NOT EXISTS
+(
+    SELECT 1 FROM sys.indexes
+    WHERE object_id = OBJECT_ID(N'dbo.PublicationPosts')
+      AND name = N'IX_PublicationPosts_Status_Published'
+)
+BEGIN
+    CREATE INDEX IX_PublicationPosts_Status_Published
+        ON dbo.PublicationPosts (Status, PublishedAt DESC);
+END;
+GO
+
+IF OBJECT_ID(N'dbo.CreatorSubscriptions', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.CreatorSubscriptions
+    (
+        Id INT IDENTITY(1,1) NOT NULL,
+        SubscriberUserId INT NOT NULL,
+        CreatorUserId INT NOT NULL,
+        StripeSubscriptionId NVARCHAR(128) NULL,
+        StripeCustomerId NVARCHAR(128) NULL,
+        CancelAtPeriodEnd BIT NOT NULL
+            CONSTRAINT DF_CreatorSubscriptions_CancelAtPeriodEnd DEFAULT (0),
+        Status NVARCHAR(20) NOT NULL
+            CONSTRAINT DF_CreatorSubscriptions_Status DEFAULT (N'PENDING'),
+        CurrentPeriodEnd DATETIMEOFFSET(7) NULL,
+        CreatedAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_CreatorSubscriptions_CreatedAt DEFAULT (SYSDATETIMEOFFSET()),
+        UpdatedAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_CreatorSubscriptions_UpdatedAt DEFAULT (SYSDATETIMEOFFSET()),
+        CONSTRAINT PK_CreatorSubscriptions PRIMARY KEY CLUSTERED (Id),
+        CONSTRAINT UQ_CreatorSubscriptions_Sub_Creator UNIQUE (SubscriberUserId, CreatorUserId),
+        CONSTRAINT FK_CreatorSubscriptions_Subscriber FOREIGN KEY (SubscriberUserId)
+            REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_CreatorSubscriptions_Creator FOREIGN KEY (CreatorUserId)
+            REFERENCES dbo.Users (Id),
+        CONSTRAINT CK_CreatorSubscriptions_DifferentUsers CHECK (SubscriberUserId <> CreatorUserId),
+        CONSTRAINT CK_CreatorSubscriptions_Status CHECK
+            (Status IN (N'PENDING', N'ACTIVE', N'PAST_DUE', N'CANCELED', N'INCOMPLETE'))
+    );
+END;
+GO
+
+IF COL_LENGTH(N'dbo.CreatorSubscriptions', N'CancelAtPeriodEnd') IS NULL
+BEGIN
+    ALTER TABLE dbo.CreatorSubscriptions ADD CancelAtPeriodEnd BIT NOT NULL
+        CONSTRAINT DF_CreatorSubscriptions_CancelAtPeriodEnd DEFAULT (0) WITH VALUES;
+END;
+GO
+
+IF OBJECT_ID(N'dbo.CreatorPlans', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.CreatorPlans
+    (
+        CreatorUserId INT NOT NULL,
+        MonthlyPriceCents INT NOT NULL,
+        Currency CHAR(3) NOT NULL
+            CONSTRAINT DF_CreatorPlans_Currency DEFAULT ('usd'),
+        UpdatedAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_CreatorPlans_UpdatedAt DEFAULT (SYSDATETIMEOFFSET()),
+        CONSTRAINT PK_CreatorPlans PRIMARY KEY CLUSTERED (CreatorUserId),
+        CONSTRAINT FK_CreatorPlans_Creator FOREIGN KEY (CreatorUserId)
+            REFERENCES dbo.Users (Id) ON DELETE CASCADE,
+        CONSTRAINT CK_CreatorPlans_Price CHECK (MonthlyPriceCents BETWEEN 100 AND 100000)
+    );
+END;
+GO
+
+IF OBJECT_ID(N'dbo.ContentReports', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.ContentReports
+    (
+        Id INT IDENTITY(1,1) NOT NULL,
+        ReporterUserId INT NOT NULL,
+        TargetType NVARCHAR(20) NOT NULL,
+        TargetId INT NOT NULL,
+        Reason NVARCHAR(40) NOT NULL,
+        Details NVARCHAR(1000) NULL,
+        Status NVARCHAR(16) NOT NULL
+            CONSTRAINT DF_ContentReports_Status DEFAULT (N'OPEN'),
+        ModeratorUserId INT NULL,
+        ModeratorNote NVARCHAR(1000) NULL,
+        CreatedAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_ContentReports_CreatedAt DEFAULT (SYSDATETIMEOFFSET()),
+        ResolvedAt DATETIMEOFFSET(7) NULL,
+        CONSTRAINT PK_ContentReports PRIMARY KEY CLUSTERED (Id),
+        CONSTRAINT FK_ContentReports_Reporter FOREIGN KEY (ReporterUserId)
+            REFERENCES dbo.Users (Id),
+        CONSTRAINT FK_ContentReports_Moderator FOREIGN KEY (ModeratorUserId)
+            REFERENCES dbo.Users (Id),
+        CONSTRAINT CK_ContentReports_TargetType CHECK
+            (TargetType IN (N'USER', N'POST', N'COMMUNITY', N'LIBRARY')),
+        CONSTRAINT CK_ContentReports_Status CHECK (Status IN (N'OPEN', N'REVIEWING', N'RESOLVED', N'DISMISSED'))
+    );
+END;
+GO
+
+IF NOT EXISTS
+(
+    SELECT 1 FROM sys.indexes
+    WHERE object_id = OBJECT_ID(N'dbo.ContentReports')
+      AND name = N'IX_ContentReports_Status_Created'
+)
+BEGIN
+    CREATE INDEX IX_ContentReports_Status_Created
+        ON dbo.ContentReports (Status, CreatedAt DESC);
+END;
+GO
+
+IF OBJECT_ID(N'dbo.AuthActionTokens', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.AuthActionTokens
+    (
+        Id BIGINT IDENTITY(1,1) NOT NULL,
+        UserId INT NOT NULL,
+        TokenHash CHAR(64) NOT NULL,
+        Purpose NVARCHAR(24) NOT NULL,
+        ExpiresAt DATETIMEOFFSET(7) NOT NULL,
+        UsedAt DATETIMEOFFSET(7) NULL,
+        CreatedAt DATETIMEOFFSET(7) NOT NULL
+            CONSTRAINT DF_AuthActionTokens_CreatedAt DEFAULT (SYSDATETIMEOFFSET()),
+        CONSTRAINT PK_AuthActionTokens PRIMARY KEY CLUSTERED (Id),
+        CONSTRAINT UQ_AuthActionTokens_TokenHash UNIQUE (TokenHash),
+        CONSTRAINT FK_AuthActionTokens_User FOREIGN KEY (UserId)
+            REFERENCES dbo.Users (Id) ON DELETE CASCADE,
+        CONSTRAINT CK_AuthActionTokens_Purpose CHECK (Purpose IN (N'PASSWORD_RESET', N'EMAIL_VERIFY'))
+    );
+END;
+GO
+
 IF NOT EXISTS
 (
     SELECT 1 FROM sys.foreign_keys

@@ -54,6 +54,10 @@ export class AuthService {
     return this.userRepository.deleteSessionByTokenHash(hashToken(token));
   }
 
+  async completeOnboarding(userId) {
+    return this.userRepository.completeOnboarding(userId);
+  }
+
   async #createSession(userId) {
     const token = randomBytes(32).toString("base64url");
     await this.userRepository.createSession(userId, hashToken(token), SESSION_TTL_MS / 1000);

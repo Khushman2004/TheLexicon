@@ -4,6 +4,8 @@ const authBase = (import.meta.env.VITE_AUTH_API_URL || "").replace(/\/+$/, "");
 const libraryBase = (import.meta.env.VITE_LIBRARY_API_URL || "").replace(/\/+$/, "");
 const networkBase = (import.meta.env.VITE_NETWORK_API_URL || "").replace(/\/+$/, "");
 const chatBase = (import.meta.env.VITE_CHAT_API_URL || "").replace(/\/+$/, "");
+const learningBase = (import.meta.env.VITE_LEARNING_API_URL || "").replace(/\/+$/, "");
+const publishingBase = (import.meta.env.VITE_PUBLISHING_API_URL || "").replace(/\/+$/, "");
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -58,6 +60,9 @@ export const authApi = {
   register: (details) => request(authBase, "/api/auth/register", { method: "POST", ...jsonBody(details) }),
   me: (token) => request(authBase, "/api/auth/me", { token }),
   logout: (token) => request(authBase, "/api/auth/logout", { method: "POST", token }),
+  completeOnboarding: (token) => request(authBase, "/api/auth/onboarding", {
+    method: "POST", token,
+  }),
 };
 
 function libraryPath(libraryId) {
@@ -157,6 +162,51 @@ export const libraryApi = {
     );
     return result.readingSpaces;
   },
+  getReadingProgress: async (token, libraryId, entryId) => {
+    const result = await request(
+      libraryBase,
+      `${libraryPath(libraryId)}/reading-spaces/${entryId}/progress`,
+      { token },
+    );
+    return result.progress;
+  },
+  updateReadingProgress: async (token, libraryId, entryId, progress) => {
+    const result = await request(
+      libraryBase,
+      `${libraryPath(libraryId)}/reading-spaces/${entryId}/progress`,
+      { method: "PUT", token, ...jsonBody(progress) },
+    );
+    return result.progress;
+  },
+  getStructuredNotes: async (token, libraryId, entryId) => {
+    const result = await request(
+      libraryBase,
+      `${libraryPath(libraryId)}/entries/${entryId}/notes`,
+      { token },
+    );
+    return result.notes;
+  },
+  saveStructuredNotes: async (token, libraryId, entryId, blocks) => {
+    const result = await request(
+      libraryBase,
+      `${libraryPath(libraryId)}/entries/${entryId}/notes`,
+      { method: "PUT", token, ...jsonBody({ blocks }) },
+    );
+    return result.notes;
+  },
+  listEntryTemplates: async (token) => (
+    await request(libraryBase, "/api/libraries/entry-templates", { token })
+  ).templates,
+  createEntryTemplate: async (token, name, blocks) => (
+    await request(libraryBase, "/api/libraries/entry-templates", {
+      method: "POST", token, ...jsonBody({ name, blocks }),
+    })
+  ).template,
+  deleteEntryTemplate: (token, templateId) => request(
+    libraryBase,
+    `/api/libraries/entry-templates/${templateId}`,
+    { method: "DELETE", token },
+  ),
   createEntry: (token, libraryId, category, body) => request(
     libraryBase,
     entryPath(libraryId, category),
@@ -461,6 +511,70 @@ export const communityApi = {
       method: "POST", token, ...jsonBody({ body }),
     })
   ).message,
+};
+
+export const learningApi = {
+  dashboard: (token) => request(learningBase, "/api/learning/dashboard", { token }),
+  listCards: (token, dueOnly = false) => request(
+    learningBase,
+    `/api/learning/cards${dueOnly ? "?dueOnly=true" : ""}`,
+    { token },
+  ),
+  listEntries: (token) => request(learningBase, "/api/learning/entries", { token }),
+  addCard: (token, entryId) => request(learningBase, "/api/learning/cards", {
+    method: "POST", token, ...jsonBody({ entryId }),
+  }),
+  removeCard: (token, cardId) => request(learningBase, `/api/learning/cards/${cardId}`, {
+    method: "DELETE", token,
+  }),
+  review: (token, cardId, grade) => request(learningBase, `/api/learning/cards/${cardId}/review`, {
+    method: "POST", token, ...jsonBody({ grade }),
+  }),
+  updateGoal: (token, dailyTarget) => request(learningBase, "/api/learning/goal", {
+    method: "PUT", token, ...jsonBody({ dailyTarget }),
+  }),
+};
+
+export const publishingApi = {
+  feed: (token) => request(publishingBase, "/api/publishing/feed", { token }),
+  ownPosts: (token) => request(publishingBase, "/api/publishing/posts/mine", { token }),
+  getCreator: (token) => request(publishingBase, "/api/publishing/creators/me", { token }),
+  creators: (token) => request(publishingBase, "/api/publishing/creators", { token }),
+  getPost: (token, postId) => request(publishingBase, `/api/publishing/posts/${postId}`, { token }),
+  createPost: (token, post) => request(publishingBase, "/api/publishing/posts", {
+    method: "POST", token, ...jsonBody(post),
+  }),
+  updatePost: (token, postId, post) => request(publishingBase, `/api/publishing/posts/${postId}`, {
+    method: "PATCH", token, ...jsonBody(post),
+  }),
+  connectCreator: (token) => request(publishingBase, "/api/publishing/creators/me/connect", {
+    method: "POST", token,
+  }),
+  updatePlan: (token, monthlyPriceCents, currency) => request(publishingBase, "/api/publishing/creators/me/plan", {
+    method: "PUT", token, ...jsonBody({ monthlyPriceCents, currency }),
+  }),
+  subscribe: (token, creatorId) => request(publishingBase, `/api/publishing/creators/${creatorId}/subscribe`, {
+    method: "POST", token,
+  }),
+  subscriptions: (token) => request(publishingBase, "/api/publishing/subscriptions", { token }),
+  cancelSubscription: (token, creatorId) => request(
+    publishingBase,
+    `/api/publishing/subscriptions/${creatorId}/cancel`,
+    { method: "POST", token },
+  ),
+  report: (token, report) => request(publishingBase, "/api/publishing/reports", {
+    method: "POST", token, ...jsonBody(report),
+  }),
+  reports: (token, status = "OPEN") => request(
+    publishingBase,
+    `/api/publishing/moderation/reports?status=${encodeURIComponent(status)}`,
+    { token },
+  ),
+  updateReport: (token, reportId, status, note = "") => request(
+    publishingBase,
+    `/api/publishing/moderation/reports/${reportId}`,
+    { method: "PATCH", token, ...jsonBody({ status, note }) },
+  ),
 };
 
 export function getChatSocketUrl() {

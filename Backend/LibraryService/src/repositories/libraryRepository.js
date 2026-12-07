@@ -493,6 +493,210 @@ export class LibraryRepository {
     return result.recordset[0] ?? null;
   }
 
+  async getReadingProgress(userId, libraryId, entryId) {
+    const result = await pool.request()
+      .input("userId", sql.Int, userId)
+      .input("libraryId", sql.Int, libraryId)
+      .input("entryId", sql.Int, entryId)
+      .query(`
+        SELECT COALESCE(rp.Status, N'TO_READ') AS status,
+          COALESCE(rp.ProgressPercent, 0) AS progressPercent,
+          rp.Rating AS rating, rp.Review AS review, rp.StartedAt AS startedAt,
+          rp.CompletedAt AS completedAt, rp.UpdatedAt AS updatedAt
+        FROM dbo.LibraryEntries AS e
+        INNER JOIN dbo.Libraries AS l ON l.Id = e.LibraryId
+        LEFT JOIN dbo.ReadingProgress AS rp ON rp.EntryId = e.Id AND rp.UserId = @userId
+        WHERE e.Id = @entryId AND e.LibraryId = @libraryId AND l.UserId = @userId
+          AND e.ParentEntryId IS NULL
+          AND e.EntryType IN (N'BOOK', N'PAPER', N'ARTICLE');`);
+    return result.recordset[0] ?? null;
+  }
+
+  async getStructuredNotes(userId, libraryId, entryId) {
+    const result = await pool.request()
+      .input("userId", sql.Int, userId)
+      .input("libraryId", sql.Int, libraryId)
+      .input("entryId", sql.Int, entryId)
+      .query(`
+        SELECT e.Id AS id, e.Title AS title, e.Content AS content,
+          e.EntryType AS entryType, e.UpdatedAt AS updatedAt
+        FROM dbo.LibraryEntries AS e
+        INNER JOIN dbo.Libraries AS l ON l.Id = e.LibraryId
+        WHERE e.Id = @entryId AND e.LibraryId = @libraryId AND l.UserId = @userId;
+        SELECT b.Id AS id, b.SortOrder AS sortOrder, b.BlockType AS type, b.Content AS content
+        FROM dbo.LibraryEntryBlocks AS b
+        INNER JOIN dbo.LibraryEntries AS e ON e.Id = b.EntryId
+        INNER JOIN dbo.Libraries AS l ON l.Id = e.LibraryId
+        WHERE b.EntryId = @entryId AND e.LibraryId = @libraryId AND l.UserId = @userId
+        ORDER BY b.SortOrder;
+        SELECT TOP (20) Id AS id, EditorUserId AS editorUserId, Title AS title,
+          CreatedAt AS createdAt
+        FROM dbo.LibraryEntryRevisions
+        WHERE EntryId = @entryId
+        ORDER BY CreatedAt DESC, Id DESC;`);
+    const entry = result.recordsets[0][0];
+    if (!entry) return null;
+    return {
+      entry,
+      blocks: result.recordsets[1],
+      revisions: result.recordsets[2],
+    };
+  }
+
+  async saveStructuredNotes(userId, libraryId, entryId, blocks) {
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
+    let completed = false;
+    try {
+      const request = new sql.Request(transaction)
+        .input("userId", sql.Int, userId)
+        .input("libraryId", sql.Int, libraryId)
+        .input("entryId", sql.Int, entryId);
+      const ownedEntry = await request.query(`
+        SELECT e.Id AS id, e.Title AS title, e.Content AS content
+        FROM dbo.LibraryEntries AS e
+        INNER JOIN dbo.Libraries AS l ON l.Id = e.LibraryId
+        WHERE e.Id = @entryId AND e.LibraryId = @libraryId AND l.UserId = @userId;`);
+      const entry = ownedEntry.recordset[0];
+      if (!entry) {
+        await transaction.rollback();
+        completed = true;
+        return null;
+      }
+
+      const currentBlocks = await new sql.Request(transaction)
+        .input("entryId", sql.Int, entryId)
+        .query(`
+          SELECT SortOrder AS sortOrder, BlockType AS type, Content AS content
+          FROM dbo.LibraryEntryBlocks WHERE EntryId = @entryId ORDER BY SortOrder;`);
+      await new sql.Request(transaction)
+        .input("entryId", sql.Int, entryId)
+        .input("userId", sql.Int, userId)
+        .input("title", sql.NVarChar(255), entry.title)
+        .input("content", sql.NVarChar(sql.MAX), entry.content)
+        .input("blocksJson", sql.NVarChar(sql.MAX), JSON.stringify(currentBlocks.recordset))
+        .query(`
+          INSERT INTO dbo.LibraryEntryRevisions (EntryId, EditorUserId, Title, Content, BlocksJson)
+          VALUES (@entryId, @userId, @title, @content, @blocksJson);
+          DELETE FROM dbo.LibraryEntryBlocks WHERE EntryId = @entryId;`);
+
+      const flattenedContent = blocks.map((block) => block.content).join("\n");
+      await new sql.Request(transaction)
+        .input("entryId", sql.Int, entryId)
+        .input("content", sql.NVarChar(sql.MAX), flattenedContent)
+        .query(`
+          UPDATE dbo.LibraryEntries
+          SET Content = @content, UpdatedAt = SYSDATETIMEOFFSET()
+          WHERE Id = @entryId;`);
+
+      if (blocks.length) {
+        const insertRequest = new sql.Request(transaction).input("entryId", sql.Int, entryId);
+        const values = blocks.map((block, index) => {
+          insertRequest
+            .input(`sort${index}`, sql.Int, index)
+            .input(`type${index}`, sql.NVarChar(24), block.type)
+            .input(`content${index}`, sql.NVarChar(sql.MAX), block.content);
+          return `(@entryId, @sort${index}, @type${index}, @content${index})`;
+        });
+        await insertRequest.query(`
+          INSERT INTO dbo.LibraryEntryBlocks (EntryId, SortOrder, BlockType, Content)
+          VALUES ${values.join(", ")};`);
+      }
+      await transaction.commit();
+      completed = true;
+    } catch (error) {
+      if (!completed) await transaction.rollback();
+      throw error;
+    }
+    return this.getStructuredNotes(userId, libraryId, entryId);
+  }
+
+  async listEntryTemplates(userId) {
+    const result = await pool.request()
+      .input("userId", sql.Int, userId)
+      .query(`
+        SELECT Id AS id, Name AS name, BlocksJson AS blocksJson,
+          CreatedAt AS createdAt, UpdatedAt AS updatedAt
+        FROM dbo.LibraryEntryTemplates WHERE UserId = @userId ORDER BY Name;`);
+    return result.recordset.map((template) => ({
+      ...template,
+      blocks: JSON.parse(template.blocksJson),
+      blocksJson: undefined,
+    }));
+  }
+
+  async createEntryTemplate(userId, name, blocks) {
+    const result = await pool.request()
+      .input("userId", sql.Int, userId)
+      .input("name", sql.NVarChar(100), name)
+      .input("blocksJson", sql.NVarChar(sql.MAX), JSON.stringify(blocks))
+      .query(`
+        INSERT INTO dbo.LibraryEntryTemplates (UserId, Name, BlocksJson)
+        OUTPUT INSERTED.Id AS id, INSERTED.Name AS name,
+          INSERTED.BlocksJson AS blocksJson, INSERTED.CreatedAt AS createdAt
+        VALUES (@userId, @name, @blocksJson);`);
+    const template = result.recordset[0];
+    return { ...template, blocks: JSON.parse(template.blocksJson), blocksJson: undefined };
+  }
+
+  async deleteEntryTemplate(userId, templateId) {
+    const result = await pool.request()
+      .input("userId", sql.Int, userId)
+      .input("templateId", sql.Int, templateId)
+      .query(`
+        DELETE FROM dbo.LibraryEntryTemplates WHERE UserId = @userId AND Id = @templateId;
+        SELECT @@ROWCOUNT AS deleted;`);
+    return result.recordset[0].deleted === 1;
+  }
+
+  async updateReadingProgress(userId, libraryId, entryId, progress) {
+    const result = await pool.request()
+      .input("userId", sql.Int, userId)
+      .input("libraryId", sql.Int, libraryId)
+      .input("entryId", sql.Int, entryId)
+      .input("status", sql.NVarChar(20), progress.status)
+      .input("progressPercent", sql.TinyInt, progress.progressPercent)
+      .input("rating", sql.TinyInt, progress.rating)
+      .input("review", sql.NVarChar(4000), progress.review)
+      .query(`
+        IF NOT EXISTS (
+          SELECT 1 FROM dbo.LibraryEntries AS e
+          INNER JOIN dbo.Libraries AS l ON l.Id = e.LibraryId
+          WHERE e.Id = @entryId AND e.LibraryId = @libraryId AND l.UserId = @userId
+            AND e.ParentEntryId IS NULL
+            AND e.EntryType IN (N'BOOK', N'PAPER', N'ARTICLE')
+        )
+        BEGIN
+          SELECT CAST(0 AS bit) AS found;
+          RETURN;
+        END;
+        UPDATE dbo.ReadingProgress
+        SET Status = @status, ProgressPercent = @progressPercent, Rating = @rating,
+          Review = @review,
+          StartedAt = CASE
+            WHEN @status = N'READING' OR @progressPercent > 0
+              THEN COALESCE(StartedAt, SYSDATETIMEOFFSET())
+            ELSE StartedAt
+          END,
+          CompletedAt = CASE WHEN @status = N'COMPLETED'
+            THEN COALESCE(CompletedAt, SYSDATETIMEOFFSET()) ELSE NULL END,
+          UpdatedAt = SYSDATETIMEOFFSET()
+        WHERE UserId = @userId AND EntryId = @entryId;
+        IF @@ROWCOUNT = 0
+          INSERT INTO dbo.ReadingProgress
+            (UserId, EntryId, Status, ProgressPercent, Rating, Review, StartedAt, CompletedAt)
+          VALUES (@userId, @entryId, @status, @progressPercent, @rating, @review,
+            CASE WHEN @status = N'READING' OR @progressPercent > 0
+              THEN SYSDATETIMEOFFSET() ELSE NULL END,
+            CASE WHEN @status = N'COMPLETED' THEN SYSDATETIMEOFFSET() ELSE NULL END);
+        SELECT CAST(1 AS bit) AS found, Status AS status,
+          ProgressPercent AS progressPercent, Rating AS rating, Review AS review,
+          StartedAt AS startedAt, CompletedAt AS completedAt, UpdatedAt AS updatedAt
+        FROM dbo.ReadingProgress WHERE UserId = @userId AND EntryId = @entryId;`);
+    if (!result.recordset[0]?.found) return null;
+    return result.recordset[0];
+  }
+
   async createEntry(userId, libraryId, entry) {
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
@@ -608,28 +812,55 @@ export class LibraryRepository {
   }
 
   async deleteEntry(userId, libraryId, entryId, entryType) {
-    const result = await pool
-      .request()
-      .input("userId", sql.Int, userId)
-      .input("libraryId", sql.Int, libraryId)
-      .input("entryId", sql.Int, entryId)
-      .input("entryType", sql.NVarChar(32), entryType)
-      .query(`
-        DELETE e
-        FROM dbo.LibraryEntries AS e
-        INNER JOIN dbo.Libraries AS l ON l.Id = e.LibraryId
-        WHERE l.UserId = @userId
-          AND e.LibraryId = @libraryId
-          AND e.Id = @entryId
-          AND e.EntryType = @entryType
-          AND NOT EXISTS (
-            SELECT 1
-            FROM dbo.LibraryEntries AS child
-            WHERE child.ParentEntryId = e.Id
-          );
-        SELECT @@ROWCOUNT AS deleted;`);
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
 
-    return result.recordset[0].deleted === 1;
+    try {
+      const request = new sql.Request(transaction)
+        .input("userId", sql.Int, userId)
+        .input("libraryId", sql.Int, libraryId)
+        .input("entryId", sql.Int, entryId)
+        .input("entryType", sql.NVarChar(32), entryType);
+      const result = await request.query(`
+        IF EXISTS (
+          SELECT 1
+          FROM dbo.LibraryEntries AS e WITH (UPDLOCK, HOLDLOCK)
+          INNER JOIN dbo.Libraries AS l ON l.Id = e.LibraryId
+          WHERE l.UserId = @userId
+            AND e.LibraryId = @libraryId
+            AND e.Id = @entryId
+            AND e.EntryType = @entryType
+            AND NOT EXISTS (
+              SELECT 1
+              FROM dbo.LibraryEntries AS child
+              WHERE child.ParentEntryId = e.Id
+            )
+        )
+        BEGIN
+          DELETE FROM dbo.LearningCards
+          WHERE SourceEntryId = @entryId;
+
+          DELETE e
+          FROM dbo.LibraryEntries AS e
+          INNER JOIN dbo.Libraries AS l ON l.Id = e.LibraryId
+          WHERE l.UserId = @userId
+            AND e.LibraryId = @libraryId
+            AND e.Id = @entryId
+            AND e.EntryType = @entryType
+            AND NOT EXISTS (
+              SELECT 1
+              FROM dbo.LibraryEntries AS child
+              WHERE child.ParentEntryId = e.Id
+            );
+        END;
+
+        SELECT @@ROWCOUNT AS deleted;`);
+      await transaction.commit();
+      return result.recordset[0].deleted === 1;
+    } catch (error) {
+      await transaction.rollback();
+      throw error;
+    }
   }
 
   async getCommunityMembership(userId, communityId) {

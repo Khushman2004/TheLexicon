@@ -1,9 +1,10 @@
-import { ArrowRight, Feather, Settings2 } from "lucide-react";
+import { ArrowRight, Feather, FileText, Settings2 } from "lucide-react";
 
 export function WorkspaceEntryCard({
   entry,
   category,
   onOpen,
+  onNotes,
   onEdit,
   onDelete,
   deleting = false,
@@ -22,6 +23,19 @@ export function WorkspaceEntryCard({
           {category.label}
         </span>
         <div className="entry-actions">
+          {onNotes && (
+            <button
+              className="entry-action"
+              onClick={(event) => {
+                event.stopPropagation();
+                onNotes();
+              }}
+              aria-label={`Open notes for ${entry.title}`}
+              title="Structured notes"
+            >
+              <FileText size={15} />
+            </button>
+          )}
           {onEdit && (
             <button
               className="entry-action"

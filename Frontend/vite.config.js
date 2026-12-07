@@ -25,6 +25,14 @@ export default defineConfig(({ mode }) => {
           target: env.CHAT_SERVICE_TARGET || "http://localhost:5003",
           changeOrigin: true,
         },
+        "/api/learning": {
+          target: env.LEARNING_SERVICE_TARGET || "http://localhost:5004",
+          changeOrigin: true,
+        },
+        "/api/publishing": {
+          target: env.PUBLISHING_SERVICE_TARGET || "http://localhost:5005",
+          changeOrigin: true,
+        },
         "/socket.io": {
           target: env.CHAT_SERVICE_TARGET || "http://localhost:5003",
           changeOrigin: true,

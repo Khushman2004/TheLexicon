@@ -56,6 +56,10 @@ All library endpoints require `Authorization: Bearer <token>`. `/health` is publ
 | GET | `/api/libraries/shared/:libraryId` | Get a public or owner-approved private library |
 | GET | `/api/libraries/shared/:libraryId/models/:modelKey/entries` | Read a public model or any model in a private library explicitly shared with you |
 | GET | `/api/libraries/:libraryId/entries` | List all root entries or entries under `?parentId=<id>` |
+| GET, PUT | `/api/libraries/:libraryId/entries/:entryId/notes` | Read or save structured note blocks; saves create a revision snapshot |
+| GET, POST | `/api/libraries/entry-templates` | List or save user-owned note templates |
+| DELETE | `/api/libraries/entry-templates/:templateId` | Delete a user-owned template |
+| GET, PUT | `/api/libraries/:libraryId/reading-spaces/:entryId/progress` | Read or update reading status, progress percent, rating, and review |
 | GET, POST | `/api/libraries/:libraryId/words` | List or add words |
 | GET, POST | `/api/libraries/:libraryId/phrases` | List or add phrases |
 | GET, POST | `/api/libraries/:libraryId/idioms` | List or add idioms |
@@ -161,7 +165,7 @@ PATCH http://localhost:5001/api/libraries/1/words/12
 { "content": "Updated definition or notes." }
 ```
 
-Delete an entry with `DELETE` to the same typed URL. A reading space or collection with child entries must be emptied before it can be deleted.
+Delete an entry with `DELETE` to the same typed URL. A reading space or collection with child entries must be emptied before it can be deleted. Deleting a source entry also removes its study cards and review history in the same transaction.
 
 ## Visibility and sharing
 

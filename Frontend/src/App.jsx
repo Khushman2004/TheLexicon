@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BookMarked,
+  BookOpenCheck,
   Bell,
   Bookmark,
   Check,
@@ -14,6 +15,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  PenLine,
   UserRound,
   X,
 } from "lucide-react";
@@ -38,6 +40,10 @@ import ChatPage from "./pages/ChatPage.jsx";
 import ConnectionsPage from "./pages/ConnectionsPage.jsx";
 import NotificationsPage from "./pages/NotificationsPage.jsx";
 import CommunityPage from "./pages/CommunityPage.jsx";
+import LearningPage from "./pages/LearningPage.jsx";
+import PublishingPage from "./pages/PublishingPage.jsx";
+import EntryNotesPage from "./pages/EntryNotesPage.jsx";
+import WelcomePage from "./pages/WelcomePage.jsx";
 
 const TOKEN_KEY = "the-lexicon-token";
 const SIDEBAR_COLLAPSED_KEY = "the-lexicon-sidebar-collapsed";
@@ -59,6 +65,7 @@ function AppSession() {
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState(null);
   const [authPending, setAuthPending] = useState(true);
+  const [onboardingBusy, setOnboardingBusy] = useState(false);
   const [libraries, setLibraries] = useState([]);
   const [loadingLibraries, setLoadingLibraries] = useState(false);
   const [pageError, setPageError] = useState("");
@@ -194,7 +201,23 @@ function AppSession() {
       || (location.pathname !== "/" && location.pathname !== "/login"
         ? `${location.pathname}${location.search}`
         : "/libraries");
-    navigate(returnPath, { replace: true });
+    navigate(mode === "register" ? "/welcome" : returnPath, {
+      replace: true,
+      state: mode === "register" ? { next: returnPath } : null,
+    });
+  }
+
+  async function handleCompleteOnboarding() {
+    setOnboardingBusy(true);
+    try {
+      const result = await authApi.completeOnboarding(token);
+      setUser((current) => ({ ...current, onboardingCompletedAt: result.onboardingCompletedAt }));
+      navigate(location.state?.next || "/libraries", { replace: true });
+    } catch (error) {
+      setPageError(error.message);
+    } finally {
+      setOnboardingBusy(false);
+    }
   }
 
   async function handleLogout() {
@@ -275,7 +298,9 @@ function AppSession() {
             : location.pathname.startsWith("/messages") ? "Messages"
               : location.pathname === "/network" ? "People & libraries"
                 : location.pathname.startsWith("/profile") ? "Your profile"
-                  : "Your libraries"
+                  : location.pathname.startsWith("/learning") ? "Learning"
+                    : location.pathname.startsWith("/publish") ? "Publishing"
+                : "Your libraries"
   );
 
   function toggleSidebarCollapsed() {
@@ -311,6 +336,14 @@ function AppSession() {
             <Link className={`category-nav-item ${location.pathname.startsWith("/community") ? "selected" : ""}`} to="/community" onClick={() => setMobileNavOpen(false)}><Users size={16} /><span>Community</span></Link>
             <Link className={`category-nav-item ${location.pathname.startsWith("/messages") ? "selected" : ""}`} to="/messages" onClick={() => setMobileNavOpen(false)}><MessageCircle size={16} /><span>Messages</span></Link>
             <Link className={`category-nav-item ${location.pathname.startsWith("/profile") ? "selected" : ""}`} to="/profile" onClick={() => setMobileNavOpen(false)}><UserRound size={16} /><span>Your profile</span></Link>
+          </nav>
+        </div>
+
+        <div className="sidebar-section sidebar-nav-section">
+          <span className="sidebar-label">CREATE & LEARN</span>
+          <nav className="social-nav" aria-label="Create and learn">
+            <Link className={`category-nav-item ${location.pathname.startsWith("/learning") ? "selected" : ""}`} to="/learning" onClick={() => setMobileNavOpen(false)}><BookOpenCheck size={16} /><span>Learning</span></Link>
+            <Link className={`category-nav-item ${location.pathname.startsWith("/publish") ? "selected" : ""}`} to="/publish" onClick={() => setMobileNavOpen(false)}><PenLine size={16} /><span>Publishing</span></Link>
           </nav>
         </div>
 
@@ -471,12 +504,15 @@ function AppSession() {
 
         <Routes>
           <Route path="/libraries" element={<LibrariesPage libraries={libraries} loading={loadingLibraries} onCreate={() => setDialog({ type: "library" })} />} />
+          <Route path="/welcome" element={<WelcomePage onComplete={handleCompleteOnboarding} busy={onboardingBusy} error={pageError} />} />
           <Route path="/community" element={<CommunityPage token={token} currentUser={user} />} />
           <Route path="/community/:communityId" element={<CommunityPage token={token} currentUser={user} />} />
           <Route path="/network" element={<NetworkPage token={token} />} />
           <Route path="/notifications" element={<NotificationsPage token={token} onUnreadCountChange={setUnreadNotifications} />} />
           <Route path="/saved" element={<SavedLibrariesPage token={token} />} />
           <Route path="/profile" element={<ProfilePage token={token} currentUserId={user.id} onProfileUpdated={(profile) => setUser((current) => ({ ...current, ...profile }))} />} />
+          <Route path="/learning" element={<LearningPage token={token} />} />
+          <Route path="/publish" element={<PublishingPage token={token} />} />
           <Route path="/profiles/:userId" element={<ProfilePage token={token} currentUserId={user.id} onProfileUpdated={(profile) => setUser((current) => ({ ...current, ...profile }))} />} />
           <Route path="/connections/:userId/:direction" element={<ConnectionsPage token={token} currentUserId={user.id} />} />
           <Route path="/share/:shareToken" element={<LibraryInvitePage token={token} />} />
@@ -519,6 +555,10 @@ function AppSession() {
                 onDelete={handleDeleteEntry}
               />
             ) : <PageLoading loading={loadingLibraries} />}
+          />
+          <Route
+            path="/libraries/:libraryId/entries/:entryId/notes"
+            element={activeLibrary ? <EntryNotesPage token={token} library={activeLibrary} /> : <PageLoading loading={loadingLibraries} />}
           />
           <Route
             path="/libraries/:libraryId/reading-spaces/:spaceId/details"

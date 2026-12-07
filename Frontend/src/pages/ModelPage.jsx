@@ -105,6 +105,7 @@ export default function ModelPage({ token, library, refreshKey, onAdd, onEdit, o
                 category={entryCategory}
                 key={`${entry.entryType}-${entry.id}`}
                 onOpen={() => openEntry(entry)}
+                onNotes={() => navigate(`/libraries/${library.id}/entries/${entry.id}/notes`)}
                 onEdit={() => onEdit({ ...entry, category: entryCategory.id })}
                 onDelete={() => onDelete({ ...entry, category: entryCategory.id })}
               />

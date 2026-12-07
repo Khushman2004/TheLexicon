@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { libraryApi } from "../api.js";
 import { categoryForEntry } from "../catalog.js";
 import { EmptyPage, PageLoading, PageTitle, WorkspaceEntryCard, sectionDescription } from "./WorkspaceComponents.jsx";
 
 export default function ReadingSpaceSectionPage({ token, library, refreshKey, onAdd, onEdit, onDelete }) {
+  const navigate = useNavigate();
   const { spaceId, sectionId } = useParams();
   const [section, setSection] = useState(null);
   const [entries, setEntries] = useState([]);
@@ -58,6 +59,7 @@ export default function ReadingSpaceSectionPage({ token, library, refreshKey, on
                 key={`${entry.entryType}-${entry.id}`}
                 entry={entry}
                 category={entryCategory}
+                onNotes={() => navigate(`/libraries/${library.id}/entries/${entry.id}/notes`)}
                 onEdit={() => onEdit({ ...entry, category: entryCategory.id })}
                 onDelete={() => onDelete({ ...entry, category: entryCategory.id })}
               />
