@@ -2,6 +2,8 @@
 
 The Lexicon is a personal library for collecting words, phrases, reading notes, poetry, and research. It consists of a React frontend, six Node.js/Express backend services, and a Microsoft SQL Server database.
 
+For the product vision and how the different areas fit together, read the [Product Concept](./PRODUCT_CONCEPT.md).
+
 ## Features
 
 - Register, sign in, and sign out with email and password.
@@ -51,7 +53,7 @@ npm run db:seed
 
 The setup uses the current `DB_SERVER` and `DB_NAME` settings, creates or updates the database, preserves existing data, and is safe to rerun. SQL Server Management Studio is not required.
 
-The seed command creates repeatable local demo accounts and realistic sample library, social, community, and chat activity. Sign in as `lexicon_demo` with `LexiconDemo123!` (or any of the other seeded users listed in [`Backend/LibraryService/README.md`](Backend/LibraryService/README.md)). Set `SEED_DEMO_PASSWORD` before running `npm run db:seed` to choose another password for newly inserted seed accounts. The default credentials and public sample profiles are for local development only, not production.
+The seed command creates repeatable local demo accounts and sample library, reading, learning, publishing, social, community, and chat activity. Sign in as `lexicon_demo` with `LexiconDemo123!` (or any of the other seeded users listed in [`Backend/LibraryService/README.md`](Backend/LibraryService/README.md)). Set `SEED_DEMO_PASSWORD` before running `npm run db:seed` to choose another password for newly inserted seed accounts. Existing accounts and their passwords are not changed. The default credentials and public sample profiles are for local development only, not production.
 
 ### 2. Start all backend services
 
@@ -155,7 +157,32 @@ npm run dev
 
 Open the Vite URL shown in the terminal (normally `http://localhost:5173`). Vite proxies REST requests to all six services and `/socket.io` to ChatService.
 
-### 10. Create an account and sign in
+### 10. Try the guided demo
+
+The quickest way to understand the product is to load the sample data in step 1, start the services and frontend, then sign in:
+
+```text
+Username: lexicon_demo
+Password: LexiconDemo123!
+```
+
+The seed also creates `maya_reads`, `arun_writes`, and `elena_poetry` with the same default password. Use a second browser profile or sign out and switch accounts to see how another person's libraries, profile, posts, and notifications differ. Seeded accounts that already existed keep their existing passwords.
+
+Follow this path through the app:
+
+1. **Start in Libraries.** Open **A Reader's Shelf** for populated, publicly discoverable examples. **My Library** is the private workspace. A library is the top-level container; the five models inside it are different ways to organize entries.
+2. **Explore the five models.** Open the shelf, then use its navigation for **Words**, **Phrases & idioms**, **Reading spaces**, **Poetry & drama**, and **Custom research**. The sample includes standalone vocabulary, phrases, poems, plays, research notes, books, papers, and articles. The public shelf and model visibility settings control what other signed-in readers can discover.
+3. **Follow one idea from reading to notes.** In **Reading spaces**, open *The Dispossessed*, *The Left Hand of Darkness*, or *How to Keep a Notebook*. The details screen demonstrates reading status, progress, ratings, and reviews. Open the entry's notes to see block-based notes, a reusable **Reading reflection** template, and a revision snapshot. Books, papers, and articles also have **Words**, **Phrases**, and **Custom theories** sections for notes tied to that reading.
+4. **Turn saved words into practice.** Open **Learning**. The demo has due cards drawn from your own words and phrases, a five-card daily target, and review history across recent days. Choose a card, reveal its answer, and grade your recall. Reviews update the due schedule, goal progress, and streak.
+5. **See the social loop.** Open **People & libraries** to find the other seeded readers, view their public profiles and shelves, follow them, and save a shelf. **Notifications** shows sample activity. **Community** contains a shared reading room and contributed vocabulary. **Messages** has a sample conversation and an incoming chat request; chat is intended for mutual followers.
+6. **Publish to readers.** Open **Publishing** to see a reader feed, public and follower-only posts, and a saved draft under **Your drafts**. You can create your own post or edit the draft. The seed includes a paid subscriber-only sample, but it does not fabricate a subscription or payment. Paid checkout and payouts require Stripe setup as described in `Backend/PublishingService/README.md`.
+7. **Make it yours.** Add a word or phrase, create a reading space, update its progress, and add notes. Then add that entry as a learning card. This is the core loop: **collect → organize → read and annotate → review → share with readers**.
+
+The seed is additive and safe to rerun: it adds missing sample rows but does not reset your edits, reviews, or passwords. Run `npm run db:seed` from `Backend\LibraryService` to restore missing demo examples. The sample account is not an administrator, so the moderation queue remains limited to accounts you explicitly authorize.
+
+### 11. Create your own account
+
+Choose **Create account** in the app and enter a username, email, and password. Usernames must be 3–32 letters, numbers, or underscores; passwords must be 8–128 characters. Registration creates your account and initial private library. There is no default account unless you load the local demo seed.
 
 Choose **Create account** in the app and enter a username, email, and password. Usernames must be 3–32 letters, numbers, or underscores; passwords must be 8–128 characters. Then sign in with that email and password. There is no preconfigured default account.
 

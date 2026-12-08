@@ -99,13 +99,44 @@ WHERE NOT EXISTS
       AND existing.ParentEntryId IS NULL
 );
 
+INSERT INTO dbo.LibraryEntries (LibraryId, EntryType, Title, Content, Url)
+SELECT l.Id, seed.EntryType, seed.Title, seed.Content, seed.Url
+FROM
+(
+    VALUES
+        (N'lexicon_demo', 1, N'WORD', N'luminous', N'Giving off or reflecting light; clear and inspiring.', CAST(NULL AS NVARCHAR(2048))),
+        (N'lexicon_demo', 1, N'WORD', N'interstice', N'A small intervening space or pause between things.', CAST(NULL AS NVARCHAR(2048))),
+        (N'lexicon_demo', 1, N'PHRASE', N'hold space', N'To make room for someone to experience something without rushing to fix it.', CAST(NULL AS NVARCHAR(2048))),
+        (N'lexicon_demo', 1, N'IDIOM', N'read between the lines', N'To understand meaning that is implied rather than directly stated.', CAST(NULL AS NVARCHAR(2048))),
+        (N'lexicon_demo', 1, N'RESEARCH', N'Questions for a field study', N'What changed? Who benefits? Which voices are missing from the record?', CAST(NULL AS NVARCHAR(2048))),
+        (N'lexicon_demo', 1, N'CUSTOM_MODEL', N'Places I want to remember', N'A custom collection model for places, sensory details, and the stories attached to them.', CAST(NULL AS NVARCHAR(2048))),
+        (N'lexicon_demo', 1, N'PLAY', N'A Small Weather', N'An original short-play idea about two neighbors learning one another''s routines.', CAST(NULL AS NVARCHAR(2048))),
+        (N'lexicon_demo', 2, N'WORD', N'ephemeral', N'Lasting for a very short time; brief and passing.', CAST(NULL AS NVARCHAR(2048))),
+        (N'lexicon_demo', 2, N'PHRASE', N'by and large', N'On the whole; generally speaking.', CAST(NULL AS NVARCHAR(2048))),
+        (N'lexicon_demo', 2, N'BOOK', N'The Left Hand of Darkness', N'Ursula K. Le Guin. A reading space for tracking progress and collecting questions.', N'https://en.wikipedia.org/wiki/The_Left_Hand_of_Darkness'),
+        (N'lexicon_demo', 2, N'PAPER', N'The Ecology of Attention', N'A sample research paper reading space with a source URL and room for notes.', N'https://example.org/ecology-of-attention'),
+        (N'lexicon_demo', 2, N'ARTICLE', N'A Practice of Noticing', N'A sample article reading space for testing progress tracking and structured notes.', N'https://example.org/practice-of-noticing'),
+        (N'lexicon_demo', 2, N'POEM', N'Instructions for a Rainy Morning', N'Listen for the quiet rhythm of the city before the day begins.', CAST(NULL AS NVARCHAR(2048))),
+        (N'lexicon_demo', 2, N'RESEARCH', N'Attention and the everyday', N'Collect questions, sources, and observations for a small research project.', CAST(NULL AS NVARCHAR(2048)))
+) AS seed (Username, LibraryIndex, EntryType, Title, Content, Url)
+INNER JOIN dbo.Users AS u ON u.Username = seed.Username
+INNER JOIN dbo.Libraries AS l ON l.UserId = u.Id AND l.LibraryIndex = seed.LibraryIndex
+WHERE NOT EXISTS
+(
+    SELECT 1 FROM dbo.LibraryEntries AS existing
+    WHERE existing.LibraryId = l.Id
+      AND existing.EntryType = seed.EntryType
+      AND existing.Title = seed.Title
+      AND existing.ParentEntryId IS NULL
+);
+
 INSERT INTO dbo.LibraryEntries (LibraryId, ParentEntryId, EntryType, Title)
 SELECT l.Id, book.Id, section.EntryType, section.Title
 FROM dbo.Libraries AS l
 INNER JOIN dbo.Users AS u ON u.Id = l.UserId
 INNER JOIN @SeedUsers AS seedUser ON seedUser.Username = u.Username
 INNER JOIN dbo.LibraryEntries AS book
-    ON book.LibraryId = l.Id AND book.EntryType = N'BOOK'
+    ON book.LibraryId = l.Id AND book.EntryType IN (N'BOOK', N'PAPER', N'ARTICLE')
 CROSS JOIN
 (
     VALUES
@@ -121,6 +152,36 @@ WHERE l.LibraryIndex = 2
         AND existing.ParentEntryId = book.Id
         AND existing.EntryType = section.EntryType
   );
+
+INSERT INTO dbo.LibraryEntries (LibraryId, ParentEntryId, EntryType, Title, Content)
+SELECT l.Id, section.Id, seed.EntryType, seed.Title, seed.Content
+FROM
+(
+    VALUES
+          (N'lexicon_demo', N'The Left Hand of Darkness', N'WORDS_SECTION', N'WORD', N'kemmer', N'A recurring term in the novel; save unfamiliar words here while reading.'),
+          (N'lexicon_demo', N'The Left Hand of Darkness', N'PHRASES_SECTION', N'PHRASE', N'a question of loyalty', N'A theme to trace across the characters and their choices.'),
+          (N'lexicon_demo', N'The Ecology of Attention', N'WORDS_SECTION', N'WORD', N'salience', N'The quality of standing out or being especially noticeable.'),
+          (N'lexicon_demo', N'The Ecology of Attention', N'PHRASES_SECTION', N'PHRASE', N'attention economy', N'A phrase for the competition to capture and hold human attention.'),
+          (N'lexicon_demo', N'A Practice of Noticing', N'WORDS_SECTION', N'WORD', N'ordinary', N'An idea worth challenging: the everyday can still be remarkable.')
+) AS seed (Username, ReadingTitle, SectionType, EntryType, Title, Content)
+INNER JOIN dbo.Users AS u ON u.Username = seed.Username
+INNER JOIN dbo.Libraries AS l ON l.UserId = u.Id AND l.LibraryIndex = 2
+INNER JOIN dbo.LibraryEntries AS readingSpace
+    ON readingSpace.LibraryId = l.Id
+   AND readingSpace.Title = seed.ReadingTitle
+   AND readingSpace.EntryType IN (N'BOOK', N'PAPER', N'ARTICLE')
+INNER JOIN dbo.LibraryEntries AS section
+    ON section.LibraryId = l.Id
+   AND section.ParentEntryId = readingSpace.Id
+   AND section.EntryType = seed.SectionType
+WHERE NOT EXISTS
+(
+    SELECT 1 FROM dbo.LibraryEntries AS existing
+    WHERE existing.LibraryId = l.Id
+        AND existing.ParentEntryId = section.Id
+        AND existing.EntryType = seed.EntryType
+        AND existing.Title = seed.Title
+);
 
 INSERT INTO dbo.LibraryEntries (LibraryId, ParentEntryId, EntryType, Title, Content)
 SELECT l.Id, section.Id, seed.EntryType, seed.Title, seed.Content
@@ -399,6 +460,166 @@ WHERE NOT EXISTS
       AND existing.ActorUserId = actor.Id
       AND existing.Type = seed.Type
       AND ISNULL(existing.Details, N'') = ISNULL(seed.Details, N'')
+);
+
+INSERT INTO dbo.ReadingProgress
+    (UserId, EntryId, Status, ProgressPercent, Rating, Review, StartedAt, CompletedAt)
+SELECT owner.Id, entry.Id, seed.Status, seed.ProgressPercent, seed.Rating, seed.Review,
+       CASE WHEN seed.Status <> N'TO_READ' THEN DATEADD(DAY, -14, SYSDATETIMEOFFSET()) ELSE NULL END,
+       CASE WHEN seed.Status = N'COMPLETED' THEN DATEADD(DAY, -3, SYSDATETIMEOFFSET()) ELSE NULL END
+FROM
+(
+    VALUES
+        (N'lexicon_demo', N'The Dispossessed', N'READING', 42, CAST(NULL AS TINYINT), CAST(NULL AS NVARCHAR(4000))),
+        (N'lexicon_demo', N'The Left Hand of Darkness', N'TO_READ', 0, NULL, NULL),
+        (N'lexicon_demo', N'How to Keep a Notebook', N'COMPLETED', 100, 5, N'A useful reminder that a notebook is a tool for noticing, not just recording.'),
+        (N'maya_reads', N'Braiding Sweetgrass', N'COMPLETED', 100, 5, N'An inviting reading space for thinking about reciprocity and attention.'),
+        (N'arun_writes', N'The Art of Fiction', N'READING', 67, NULL, NULL),
+        (N'elena_poetry', N'Selected Poems', N'ON_HOLD', 25, NULL, NULL)
+) AS seed (Username, EntryTitle, Status, ProgressPercent, Rating, Review)
+INNER JOIN dbo.Users AS owner ON owner.Username = seed.Username
+INNER JOIN dbo.Libraries AS library ON library.UserId = owner.Id AND library.LibraryIndex = 2
+INNER JOIN dbo.LibraryEntries AS entry
+    ON entry.LibraryId = library.Id
+   AND entry.Title = seed.EntryTitle
+   AND entry.EntryType IN (N'BOOK', N'PAPER', N'ARTICLE')
+   AND entry.ParentEntryId IS NULL
+WHERE NOT EXISTS
+(
+    SELECT 1 FROM dbo.ReadingProgress AS existing
+    WHERE existing.UserId = owner.Id AND existing.EntryId = entry.Id
+);
+
+INSERT INTO dbo.LibraryEntryBlocks (EntryId, SortOrder, BlockType, Content)
+SELECT entry.Id, seed.SortOrder, seed.BlockType, seed.Content
+FROM
+(
+    VALUES
+        (N'lexicon_demo', N'The Dispossessed', 0, N'HEADING', N'First impressions'),
+        (N'lexicon_demo', N'The Dispossessed', 1, N'PARAGRAPH', N'I am reading this as a story about how ideals change when people have to live them together.'),
+        (N'lexicon_demo', N'The Dispossessed', 2, N'QUOTE', N'Which parts of a society are made visible by the words it chooses?'),
+        (N'lexicon_demo', N'The Dispossessed', 3, N'CHECKLIST', N'Return to the opening chapters after finishing the book.'),
+        (N'lexicon_demo', N'A Practice of Noticing', 0, N'HEADING', N'Ideas to try'),
+        (N'lexicon_demo', N'A Practice of Noticing', 1, N'BULLET', N'Write down one detail before explaining what it means.')
+) AS seed (Username, EntryTitle, SortOrder, BlockType, Content)
+INNER JOIN dbo.Users AS owner ON owner.Username = seed.Username
+INNER JOIN dbo.Libraries AS library ON library.UserId = owner.Id AND library.LibraryIndex = 2
+INNER JOIN dbo.LibraryEntries AS entry
+    ON entry.LibraryId = library.Id AND entry.Title = seed.EntryTitle AND entry.ParentEntryId IS NULL
+WHERE NOT EXISTS
+(
+    SELECT 1 FROM dbo.LibraryEntryBlocks AS existing
+    WHERE existing.EntryId = entry.Id AND existing.SortOrder = seed.SortOrder
+);
+
+INSERT INTO dbo.LibraryEntryRevisions (EntryId, EditorUserId, Title, Content, BlocksJson)
+SELECT entry.Id, owner.Id, entry.Title, entry.Content,
+       N'[{"sortOrder":0,"type":"HEADING","content":"First impressions"},{"sortOrder":1,"type":"PARAGRAPH","content":"A first reading note, saved as a revision when the structured notes were updated."}]'
+FROM dbo.Users AS owner
+INNER JOIN dbo.Libraries AS library ON library.UserId = owner.Id AND library.LibraryIndex = 2
+INNER JOIN dbo.LibraryEntries AS entry
+    ON entry.LibraryId = library.Id
+   AND entry.Title = N'The Dispossessed'
+   AND entry.EntryType = N'BOOK'
+   AND entry.ParentEntryId IS NULL
+WHERE owner.Username = N'lexicon_demo'
+  AND NOT EXISTS
+  (
+      SELECT 1 FROM dbo.LibraryEntryRevisions AS existing
+      WHERE existing.EntryId = entry.Id
+  );
+
+INSERT INTO dbo.LibraryEntryTemplates (UserId, Name, BlocksJson)
+SELECT owner.Id, N'Reading reflection',
+       N'[{"type":"HEADING","content":"Key idea"},{"type":"PARAGRAPH","content":"What is the author asking me to notice?"},{"type":"QUOTE","content":"A passage to revisit"},{"type":"CHECKLIST","content":"One question to carry forward"}]'
+FROM dbo.Users AS owner
+WHERE owner.Username = N'lexicon_demo'
+  AND NOT EXISTS
+  (
+      SELECT 1 FROM dbo.LibraryEntryTemplates AS existing
+      WHERE existing.UserId = owner.Id AND existing.Name = N'Reading reflection'
+  );
+
+INSERT INTO dbo.LearningGoals (UserId, DailyTarget)
+SELECT owner.Id, 5
+FROM dbo.Users AS owner
+WHERE owner.Username = N'lexicon_demo'
+  AND NOT EXISTS
+  (
+      SELECT 1 FROM dbo.LearningGoals AS existing WHERE existing.UserId = owner.Id
+  );
+
+INSERT INTO dbo.LearningCards (UserId, SourceEntryId, DueAt)
+SELECT owner.Id, entry.Id, DATEADD(DAY, -1, SYSDATETIMEOFFSET())
+FROM
+(
+    VALUES
+        (N'lexicon_demo', 1, N'serendipity'),
+        (N'lexicon_demo', 1, N'luminous'),
+        (N'lexicon_demo', 1, N'hold space'),
+        (N'lexicon_demo', 1, N'interstice'),
+        (N'lexicon_demo', 1, N'ephemeral'),
+        (N'lexicon_demo', 2, N'by and large'),
+        (N'maya_reads', 2, N'palimpsest'),
+        (N'arun_writes', 2, N'halcyon'),
+        (N'elena_poetry', 2, N'susurrus')
+) AS seed (Username, LibraryIndex, EntryTitle)
+INNER JOIN dbo.Users AS owner ON owner.Username = seed.Username
+INNER JOIN dbo.Libraries AS library ON library.UserId = owner.Id AND library.LibraryIndex = seed.LibraryIndex
+INNER JOIN dbo.LibraryEntries AS entry
+    ON entry.LibraryId = library.Id
+   AND entry.Title = seed.EntryTitle
+   AND entry.EntryType IN (N'WORD', N'PHRASE', N'IDIOM')
+WHERE NOT EXISTS
+(
+    SELECT 1 FROM dbo.LearningCards AS existing
+    WHERE existing.UserId = owner.Id AND existing.SourceEntryId = entry.Id
+);
+
+INSERT INTO dbo.LearningReviews (CardId, UserId, Grade, ReviewedAt)
+SELECT card.Id, owner.Id, days.Grade, days.ReviewedAt
+FROM dbo.Users AS owner
+INNER JOIN dbo.LearningCards AS card ON card.UserId = owner.Id
+INNER JOIN dbo.LibraryEntries AS entry ON entry.Id = card.SourceEntryId
+CROSS JOIN
+(
+    VALUES
+        (N'GOOD', DATEADD(DAY, -2, SYSDATETIMEOFFSET())),
+        (N'EASY', DATEADD(DAY, -1, SYSDATETIMEOFFSET())),
+        (N'GOOD', SYSDATETIMEOFFSET())
+) AS days (Grade, ReviewedAt)
+WHERE owner.Username = N'lexicon_demo'
+  AND entry.Title IN (N'serendipity', N'luminous', N'hold space', N'interstice', N'ephemeral')
+  AND NOT EXISTS
+  (
+      SELECT 1 FROM dbo.LearningReviews AS existing
+      WHERE existing.CardId = card.Id
+        AND existing.UserId = owner.Id
+        AND CONVERT(date, existing.ReviewedAt) = CONVERT(date, days.ReviewedAt)
+  );
+
+INSERT INTO dbo.PublicationPosts
+    (AuthorUserId, Title, Body, Visibility, IsPaid, Status, PublishedAt)
+SELECT author.Id, seed.Title, seed.Body, seed.Visibility, seed.IsPaid, seed.Status,
+       CASE WHEN seed.Status = N'PUBLISHED'
+         THEN DATEADD(DAY, -seed.DaysAgo, SYSDATETIMEOFFSET()) ELSE NULL END
+FROM
+(
+    VALUES
+        (N'lexicon_demo', N'Why I keep a word garden', N'I used to think collecting words meant memorizing definitions. Now I think of it as keeping small doors open: each word helps me notice something I might otherwise pass by.', N'PUBLIC', 0, N'PUBLISHED', 5),
+        (N'lexicon_demo', N'Questions from my current read', N'A draft for a future post: what does it mean for a community to make room for disagreement?', N'PUBLIC', 0, N'DRAFT', 0),
+        (N'maya_reads', N'A notebook is a practice of attention', N'The most useful notes are not always the polished ones. Sometimes a quick record of what surprised you is enough to find your way back to an idea later.', N'PUBLIC', 0, N'PUBLISHED', 4),
+        (N'maya_reads', N'Three questions I carry into a book', N'What feels strange? What feels familiar? What changed in my thinking while I read?', N'FOLLOWERS', 0, N'PUBLISHED', 2),
+        (N'maya_reads', N'For supporting readers: a monthly field letter', N'A subscriber-only sample post. Real paid access requires the creator to connect Stripe and a reader to complete checkout; this seed does not create a fake payment.', N'SUBSCRIBERS', 1, N'PUBLISHED', 1),
+        (N'arun_writes', N'Begin in the middle', N'A writing exercise: start with a character already making a choice, then discover what led them there.', N'FOLLOWERS', 0, N'PUBLISHED', 3),
+        (N'arun_writes', N'A phrase worth keeping', N'In medias res: beginning a story in the middle of the action. It is also a useful reminder for getting unstuck.', N'PUBLIC', 0, N'PUBLISHED', 1),
+        (N'elena_poetry', N'Listening for the blue hour', N'I am collecting small sounds and images from the transition between afternoon and night. The notebook is becoming a map of moments.', N'PUBLIC', 0, N'PUBLISHED', 2)
+) AS seed (Username, Title, Body, Visibility, IsPaid, Status, DaysAgo)
+INNER JOIN dbo.Users AS author ON author.Username = seed.Username
+WHERE NOT EXISTS
+(
+    SELECT 1 FROM dbo.PublicationPosts AS existing
+    WHERE existing.AuthorUserId = author.Id AND existing.Title = seed.Title
 );
 
 COMMIT TRANSACTION;
