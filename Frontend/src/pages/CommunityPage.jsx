@@ -5,6 +5,7 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { communityApi, getChatSocketUrl, libraryApi } from "../api.js";
 import { ENTRY_TYPES, MODEL_PAGES, categoryForEntry, entryTypeForCategory } from "../catalog.js";
 import EntryDialog from "../components/EntryDialog.jsx";
+import { MistakeAwareInput, MistakeAwareTextarea } from "../components/MistakeAwareField.jsx";
 import { EmptyPage, PageLoading, PageTitle, WorkspaceEntryCard } from "./WorkspaceComponents.jsx";
 
 export default function CommunityPage({ token, currentUser }) {
@@ -134,9 +135,9 @@ function CommunityLanding({ token }) {
         <form className="community-panel community-create-form" onSubmit={createCommunity}>
           <h2>Create a community</h2>
           <div className="community-form-grid">
-            <label>Community name<input value={form.name} maxLength={100} onChange={(event) => setForm({ ...form, name: event.target.value })} required /></label>
+            <label>Community name<MistakeAwareInput value={form.name} maxLength={100} onChange={(event) => setForm({ ...form, name: event.target.value })} required /></label>
             <label>Genre / category<input value={form.genre} maxLength={100} onChange={(event) => setForm({ ...form, genre: event.target.value })} required /></label>
-            <label className="community-wide">Description<textarea value={form.description} maxLength={1000} rows={3} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+            <label className="community-wide">Description<MistakeAwareTextarea value={form.description} maxLength={1000} rows={3} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
           </div>
           <div className="community-privacy-row">
             <div>
@@ -493,7 +494,7 @@ function CommunityDashboard({ token, communityId, currentUser }) {
 
       {tab === "announcements" && (
         <section className="community-section">
-          {canManage && <form className="community-inline-form" onSubmit={createAnnouncement}><input placeholder="Announcement title" value={announcementDraft.title} onChange={(event) => setAnnouncementDraft({ ...announcementDraft, title: event.target.value })} required /><textarea placeholder="Write an update…" value={announcementDraft.body} rows={3} onChange={(event) => setAnnouncementDraft({ ...announcementDraft, body: event.target.value })} required /><button className="button button-primary">Post announcement</button></form>}
+          {canManage && <form className="community-inline-form" onSubmit={createAnnouncement}><MistakeAwareInput placeholder="Announcement title" value={announcementDraft.title} onChange={(event) => setAnnouncementDraft({ ...announcementDraft, title: event.target.value })} required /><MistakeAwareTextarea placeholder="Write an update…" value={announcementDraft.body} rows={3} onChange={(event) => setAnnouncementDraft({ ...announcementDraft, body: event.target.value })} required /><button className="button button-primary">Post announcement</button></form>}
           {announcements.map((item) => <article className="announcement-card" key={item.id}><h3>{item.title}</h3><p>{item.body}</p><small>{item.authorName || item.authorUsername} · {new Date(item.createdAt).toLocaleString()}</small></article>)}
           {!announcements.length && <p className="community-empty">No announcements yet.</p>}
         </section>
@@ -527,7 +528,7 @@ function CommunityDashboard({ token, communityId, currentUser }) {
             <div ref={messageEndRef} />
           </div>
           <form className="chat-compose" onSubmit={sendMessage}>
-            <textarea value={draft} maxLength={4000} rows={2} onChange={(event) => setDraft(event.target.value)} placeholder="Write a message…" aria-label="Message" />
+            <MistakeAwareTextarea value={draft} maxLength={4000} rows={2} onChange={(event) => setDraft(event.target.value)} placeholder="Write a message…" aria-label="Message" />
             <button className="button button-primary" disabled={!draft.trim() || sendingMessage || chatStatus !== "connected"}><Send size={15} />{sendingMessage ? "Sending…" : "Send"}</button>
           </form>
         </section>

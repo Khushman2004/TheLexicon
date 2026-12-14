@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, X } from "lucide-react";
 import { ENTRY_TYPES } from "../catalog.js";
+import { MistakeAwareInput, MistakeAwareTextarea } from "./MistakeAwareField.jsx";
 
 export default function EntryDialog({
   initialCategory,
@@ -74,7 +75,7 @@ export default function EntryDialog({
           )}
           <label>
             {category === "word" ? "The word" : category === "book" ? "Book title" : "Title"}
-            <input
+            <MistakeAwareInput
               ref={titleRef}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
@@ -85,7 +86,7 @@ export default function EntryDialog({
           </label>
           <label>
             {category === "word" ? "Meaning or note" : "A note to remember"}
-            <textarea
+            <MistakeAwareTextarea
               value={content}
               onChange={(event) => setContent(event.target.value)}
               placeholder={category === "word" ? "What does it mean? Where did you find it?" : "A definition, a thought, a few lines…"}

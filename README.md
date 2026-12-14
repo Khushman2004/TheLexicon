@@ -19,11 +19,12 @@ For the product vision and how the different areas fit together, read the [Produ
 - Track reading status, progress, ratings, and reviews; structure notes into reusable blocks and templates.
 - Navigate using bookmarkable URLs and browser back/forward controls.
 - Review saved words and phrases with spaced repetition, daily goals, and streak tracking.
+- Practice written and spoken communication with an optional, in-browser AI coach grounded in a selected personal library.
 - Publish public, follower, or subscriber-only posts and browse a personalized in-app feed.
 
 ## Technology
 
-- **Frontend:** React 18, React Router, Vite, and Lucide icons
+- **Frontend:** React 18, React Router, Vite, Lucide icons, WebLLM/WebGPU local inference, and browser speech APIs
 - **Backend:** Node.js ES modules, Express 5, Socket.IO
 - **Database:** Microsoft SQL Server, accessed via `mssql`, `msnodesqlv8`, and Microsoft ODBC Driver 17 or 18
 
@@ -240,6 +241,9 @@ For deployment, configure `CORS_ORIGINS` on all backend services to the exact fr
 6. ChatService validates shared sessions and mutual follows for every conversation and message. Socket.IO pushes persisted messages and mutual-follower presence.
 7. LearningService stores owner-scoped cards, review grades, goals, and streak history.
 8. PublishingService serves posts and feed access, gates paid posts on active subscriptions, processes Stripe webhooks, and provides admin report moderation.
+9. AI Practice provides library-based quizzes, spaced-repetition review, written coaching, and optional browser voice interaction. It runs the open-weight Qwen 2.5 0.5B model in a browser Web Worker using WebGPU. The page loads only a library explicitly selected by the signed-in user and retrieves relevant entries locally for each turn; chat and library excerpts are not sent to an AI backend. The shared writing checker flags a limited set of general language issues and possible matches to that selected library in authored text.
+
+The local model is free to run and does not require an AI API key or separate backend service. Its first-use model download is served from Hugging Face and may be large; subsequent visits can use browser caching. It requires a recent WebGPU-capable browser/device. Voice input/output use browser speech APIs when available; speech recognition behavior and processing depend on the browser provider and may not be available in every browser.
 
 The main frontend routes are:
 
@@ -259,6 +263,7 @@ The main frontend routes are:
 | `/share/:token` | Request owner-approved access to a private library |
 | `/messages` | Live conversations with mutual followers |
 | `/learning` | Daily goals, due learning cards, and review streaks |
+| `/practice` | Written and voice practice with a local AI model and selected library context |
 | `/publish` | Publish posts, discover creators, subscribe, and manage reports |
 | `/welcome` | First-run setup checklist |
 

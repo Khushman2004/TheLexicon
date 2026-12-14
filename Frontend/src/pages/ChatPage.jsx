@@ -3,6 +3,7 @@ import { io } from "socket.io-client";
 import { ArrowLeft, MessageCircle, Send, UserRound } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { chatApi, getChatSocketUrl } from "../api.js";
+import { MistakeAwareTextarea } from "../components/MistakeAwareField.jsx";
 import { EmptyPage, PageTitle } from "./WorkspaceComponents.jsx";
 
 export default function ChatPage({ token, currentUserId }) {
@@ -206,7 +207,7 @@ export default function ChatPage({ token, currentUserId }) {
                 <div ref={bottomRef} />
               </div>
               <form className="chat-compose" onSubmit={sendMessage}>
-                <textarea value={draft} maxLength={4000} rows={2} onChange={(event) => setDraft(event.target.value)} placeholder="Write a message…" aria-label="Message" />
+                <MistakeAwareTextarea value={draft} maxLength={4000} rows={2} onChange={(event) => setDraft(event.target.value)} placeholder="Write a message…" aria-label="Message" />
                 <button className="button button-primary" disabled={!draft.trim() || sending || socketStatus !== "connected"}><Send size={15} /> Send</button>
               </form>
             </>

@@ -64,9 +64,15 @@ Books, papers, and articles are treated as reading spaces rather than just title
 
 Notes support ordered blocks such as headings, paragraphs, bullets, checklists, quotes, and callouts. Users can save reusable note templates; saving notes also records a revision snapshot.
 
-### Learning
+### AI practice and learning
 
-The Learning area turns a user's own words and phrases into study cards. The user reveals a definition, grades recall, sets a daily target, and sees due cards and review streaks. This is a lightweight spaced-repetition feature, not a full language course or a lesson authoring system.
+AI Practice brings together library-based quizzes, spaced-repetition review, and written or optional voice conversation practice. Study cards turn a user's own words and phrases into recall prompts; users reveal a definition, grade recall, set a daily target, and see due cards and review streaks. This is a lightweight study feature, not a full language course or lesson authoring system.
+
+### AI communication practice
+
+The user selects a personal library to load; the browser retrieves relevant entries locally and supplies excerpts as context to a small open-weight language model running on the user's WebGPU-capable device. No AI API key or hosted inference service is required, and chat/library excerpts are not sent to an AI backend. A deterministic writing checker marks a limited set of common language issues in authored prose and can suggest close matches from the currently loaded library. Its hover explanations combine general guidance with library-specific context when available; these are fallible prompts to review, not a full grammar checker.
+
+Model files are downloaded from Hugging Face on first use and cached by the browser. The device needs a modern WebGPU-capable browser and enough memory/storage for local inference. Browser speech recognition and speech synthesis availability and processing vary by browser; voice input may use the browser vendor's speech service.
 
 ### People and communities
 
@@ -100,22 +106,24 @@ The Lexicon combines elements of personal knowledge management, reading logs, sp
 - It is **more than a vocabulary list** because ideas can be connected to reading and revisited.
 - It is **not a full Notion replacement**: the current notes are blocks attached to library entries, not an unrestricted workspace with arbitrary pages and databases.
 - It is **not a Goodreads-scale catalog**: reading metadata is entered manually; there is no integrated external book catalog in the current flow.
-- It is **not Duolingo**: learning focuses on cards made from a user's own library, not courses, lessons, or a full language curriculum.
+- It is **not Duolingo**: learning focuses on cards made from a user's own library and conversational practice, not courses, lessons, or a full language curriculum.
 - It is **not a newsletter delivery platform**: publishing is an in-app feed; email delivery is not implemented.
 - Paid creator subscriptions depend on external Stripe setup and are not active merely because a sample post appears in the feed.
 
 ## Current product boundaries
 
-The existing application provides the core library, reading, block-note, learning-card, profile, follow, community, chat, notification, and in-app publishing flows. Some larger product ideas still need additional work or providers:
+The existing application provides the core library, reading, block-note, learning-card, local AI communication practice, profile, follow, community, chat, notification, and in-app publishing flows. Some larger product ideas still need additional work or providers:
 
 - External book metadata lookup and import.
 - Email verification, password recovery, and email/newsletter delivery.
 - Note attachments, backlinks, and restoring an older revision.
 - More complete onboarding and discovery guidance.
+- Higher-quality voice recognition that is private, offline, and consistent across browsers.
+- Larger local AI models or richer coaching workflows for devices with more compute and memory.
 - Configured and end-to-end tested Stripe Connect subscriptions.
 - A production-ready moderation and administration process.
 
-These are extensions to the core loop, not prerequisites for understanding or using the personal library and study flow.
+These are extensions to the core loop, not prerequisites for understanding or using the personal library and study flow. Local AI use has no per-request API charge, but requires compatible user hardware and a first-use model download; do not assume every deployment target/device supports WebGPU.
 
 ## How to try the concept locally
 

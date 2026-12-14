@@ -101,6 +101,7 @@ export default function PublicLibraryPage({ token, accessType = "public" }) {
                     <strong>{modelPage?.label ?? item.modelKey}</strong>
                     <span className="model-card-description">{modelPage?.description}</span>
                     <span className="model-card-link">Browse model <ArrowRight size={14} /></span>
+                    <span className="model-card-link">Browse model <ArrowRight size={14} /></span>
                   </Link>
                 );
               })}

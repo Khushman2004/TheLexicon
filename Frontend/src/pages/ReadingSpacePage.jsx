@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { libraryApi } from "../api.js";
+import { MistakeAwareTextarea } from "../components/MistakeAwareField.jsx";
 import { PageLoading, PageTitle, sectionDescription } from "./WorkspaceComponents.jsx";
 
 export default function ReadingSpacePage({ token, library }) {
@@ -94,7 +95,7 @@ export default function ReadingSpacePage({ token, library }) {
             </label>
           </div>
           <label className="reading-review-label">Review or reflection
-            <textarea maxLength="4000" rows="3" value={progress.review ?? ""} onChange={(event) => setProgress({ ...progress, review: event.target.value })} />
+            <MistakeAwareTextarea maxLength="4000" rows="3" value={progress.review ?? ""} onChange={(event) => setProgress({ ...progress, review: event.target.value })} />
           </label>
           {progressMessage && <span className="reading-save-message" role="status">{progressMessage}</span>}
         </form>

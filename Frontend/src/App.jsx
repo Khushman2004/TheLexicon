@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Archive,
   BookMarked,
-  BookOpenCheck,
   Bell,
   Bookmark,
   Check,
+  Compass,
   Users,
   ChevronDown,
   ChevronRight,
@@ -16,12 +17,15 @@ import {
   PanelLeftOpen,
   Plus,
   PenLine,
+  Brain,
   UserRound,
+  Sparkles,
   X,
 } from "lucide-react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, authApi, libraryApi, networkApi } from "./api.js";
 import { MODEL_PAGES } from "./catalog.js";
+import { MistakeContext } from "./ai/MistakeContext.jsx";
 import AuthPage from "./components/AuthPage.jsx";
 import EntryDialog from "./components/EntryDialog.jsx";
 import LibraryDialog from "./components/LibraryDialog.jsx";
@@ -42,6 +46,7 @@ import NotificationsPage from "./pages/NotificationsPage.jsx";
 import CommunityPage from "./pages/CommunityPage.jsx";
 import LearningPage from "./pages/LearningPage.jsx";
 import PublishingPage from "./pages/PublishingPage.jsx";
+import PracticePage from "./pages/PracticePage.jsx";
 import EntryNotesPage from "./pages/EntryNotesPage.jsx";
 import WelcomePage from "./pages/WelcomePage.jsx";
 
@@ -78,6 +83,7 @@ function AppSession() {
   );
   const [libraryMenuOpen, setLibraryMenuOpen] = useState(false);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [mistakeLibraryContext, setMistakeLibraryContext] = useState({ entries: [], libraryName: "" });
   const libraryId = location.pathname.match(/^\/libraries\/(\d+)/)?.[1] ?? null;
   const activeLibrary = libraries.find((library) => String(library.id) === libraryId) ?? null;
 
@@ -88,6 +94,7 @@ function AppSession() {
     setToken(null);
     setUser(null);
     setLibraries([]);
+    setMistakeLibraryContext({ entries: [], libraryName: "" });
     setPageError("");
     setDialog(null);
     navigate("/login", {
@@ -298,8 +305,9 @@ function AppSession() {
             : location.pathname.startsWith("/messages") ? "Messages"
               : location.pathname === "/network" ? "People & libraries"
                 : location.pathname.startsWith("/profile") ? "Your profile"
-                  : location.pathname.startsWith("/learning") ? "Learning"
-                    : location.pathname.startsWith("/publish") ? "Publishing"
+                  : location.pathname.startsWith("/learning") ? "Quiz & review"
+                    : location.pathname.startsWith("/practice") ? "AI Practice"
+                      : location.pathname.startsWith("/publish") ? "Publishing"
                 : "Your libraries"
   );
 
@@ -312,6 +320,10 @@ function AppSession() {
   }
 
   return (
+    <MistakeContext.Provider value={{
+      ...mistakeLibraryContext,
+      setLibraryContext: (entries, libraryName) => setMistakeLibraryContext({ entries, libraryName }),
+    }}>
     <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       {mobileNavOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
       <aside className={`sidebar ${mobileNavOpen ? "sidebar-open" : ""}`}>
@@ -330,20 +342,31 @@ function AppSession() {
         </div>
 
         <div className="sidebar-section sidebar-nav-section">
-          <span className="sidebar-label">YOUR NETWORK</span>
-          <nav className="social-nav" aria-label="Your network">
-            <Link className={`category-nav-item ${location.pathname === "/network" ? "selected" : ""}`} to="/network" onClick={() => setMobileNavOpen(false)}><Users size={16} /><span>People & libraries</span></Link>
-            <Link className={`category-nav-item ${location.pathname.startsWith("/community") ? "selected" : ""}`} to="/community" onClick={() => setMobileNavOpen(false)}><Users size={16} /><span>Community</span></Link>
-            <Link className={`category-nav-item ${location.pathname.startsWith("/messages") ? "selected" : ""}`} to="/messages" onClick={() => setMobileNavOpen(false)}><MessageCircle size={16} /><span>Messages</span></Link>
-            <Link className={`category-nav-item ${location.pathname.startsWith("/profile") ? "selected" : ""}`} to="/profile" onClick={() => setMobileNavOpen(false)}><UserRound size={16} /><span>Your profile</span></Link>
+          <span className="sidebar-label">ARCHIVES</span>
+          <nav className="social-nav" aria-label="Archives">
+            <Link className={`category-nav-item ${location.pathname.startsWith("/libraries") ? "selected" : ""}`} to="/libraries" onClick={() => setMobileNavOpen(false)}><Archive size={16} /><span>My libraries</span></Link>
+            <Link className={`category-nav-item ${location.pathname.startsWith("/discover") ? "selected" : ""}`} to="/discover" onClick={() => setMobileNavOpen(false)}><Compass size={16} /><span>Discover libraries</span></Link>
+            <Link className={`category-nav-item ${location.pathname === "/saved" ? "selected" : ""}`} to="/saved" onClick={() => setMobileNavOpen(false)}><Bookmark size={16} /><span>Saved shelves</span></Link>
           </nav>
         </div>
 
         <div className="sidebar-section sidebar-nav-section">
-          <span className="sidebar-label">CREATE & LEARN</span>
-          <nav className="social-nav" aria-label="Create and learn">
-            <Link className={`category-nav-item ${location.pathname.startsWith("/learning") ? "selected" : ""}`} to="/learning" onClick={() => setMobileNavOpen(false)}><BookOpenCheck size={16} /><span>Learning</span></Link>
-            <Link className={`category-nav-item ${location.pathname.startsWith("/publish") ? "selected" : ""}`} to="/publish" onClick={() => setMobileNavOpen(false)}><PenLine size={16} /><span>Publishing</span></Link>
+          <span className="sidebar-label">SOCIAL</span>
+          <nav className="social-nav" aria-label="Social">
+            <Link className={`category-nav-item ${location.pathname === "/network" || location.pathname.startsWith("/profiles/") || location.pathname.startsWith("/connections/") ? "selected" : ""}`} to="/network" onClick={() => setMobileNavOpen(false)}><Users size={16} /><span>People & follows</span></Link>
+            <Link className={`category-nav-item ${location.pathname.startsWith("/community") ? "selected" : ""}`} to="/community" onClick={() => setMobileNavOpen(false)}><Users size={16} /><span>Communities</span></Link>
+            <Link className={`category-nav-item ${location.pathname.startsWith("/messages") ? "selected" : ""}`} to="/messages" onClick={() => setMobileNavOpen(false)}><MessageCircle size={16} /><span>Messages</span></Link>
+            <Link className={`category-nav-item ${location.pathname.startsWith("/publish") ? "selected" : ""}`} to="/publish" onClick={() => setMobileNavOpen(false)}><PenLine size={16} /><span>Blog & publishing</span></Link>
+            <Link className={`category-nav-item ${location.pathname.startsWith("/profile") ? "selected" : ""}`} to="/profile" onClick={() => setMobileNavOpen(false)}><UserRound size={16} /><span>Your profile</span></Link>
+            <Link className={`category-nav-item ${location.pathname.startsWith("/notifications") ? "selected" : ""}`} to="/notifications" onClick={() => setMobileNavOpen(false)}><Bell size={16} /><span>Notifications</span>{unreadNotifications > 0 && <span className="sidebar-notification-count">{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}</Link>
+          </nav>
+        </div>
+
+        <div className="sidebar-section sidebar-nav-section">
+          <span className="sidebar-label">AI PRACTICE</span>
+          <nav className="social-nav" aria-label="AI practice">
+            <Link className={`category-nav-item ${location.pathname.startsWith("/learning") ? "selected" : ""}`} to="/learning" onClick={() => setMobileNavOpen(false)}><Brain size={16} /><span>Quiz & review</span></Link>
+            <Link className={`category-nav-item ${location.pathname.startsWith("/practice") ? "selected" : ""}`} to="/practice" onClick={() => setMobileNavOpen(false)}><Sparkles size={16} /><span>Conversation coach</span></Link>
           </nav>
         </div>
 
@@ -512,6 +535,7 @@ function AppSession() {
           <Route path="/saved" element={<SavedLibrariesPage token={token} />} />
           <Route path="/profile" element={<ProfilePage token={token} currentUserId={user.id} onProfileUpdated={(profile) => setUser((current) => ({ ...current, ...profile }))} />} />
           <Route path="/learning" element={<LearningPage token={token} />} />
+          <Route path="/practice" element={<PracticePage token={token} />} />
           <Route path="/publish" element={<PublishingPage token={token} />} />
           <Route path="/profiles/:userId" element={<ProfilePage token={token} currentUserId={user.id} onProfileUpdated={(profile) => setUser((current) => ({ ...current, ...profile }))} />} />
           <Route path="/connections/:userId/:direction" element={<ConnectionsPage token={token} currentUserId={user.id} />} />
@@ -587,6 +611,7 @@ function AppSession() {
       )}
       {toast && <div className="toast-message" role="status"><Check size={16} />{toast}</div>}
     </div>
+    </MistakeContext.Provider>
   );
 }
 

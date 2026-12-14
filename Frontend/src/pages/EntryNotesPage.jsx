@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowUp, Plus, Save, Trash2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { libraryApi } from "../api.js";
+import { MistakeAwareTextarea } from "../components/MistakeAwareField.jsx";
 import { PageLoading } from "./WorkspaceComponents.jsx";
 
 const BLOCK_TYPES = ["PARAGRAPH", "HEADING", "BULLET", "CHECKLIST", "QUOTE", "CALLOUT"];
@@ -154,7 +155,8 @@ export default function EntryNotesPage({ token, library }) {
                 <button type="button" className="entry-action entry-delete" title="Remove block" onClick={() => setBlocks((current) => current.filter((_, position) => position !== index))}><Trash2 size={14} /></button>
               </div>
             </div>
-            <textarea
+            <MistakeAwareTextarea
+              className={`note-content-control note-content-${block.type.toLowerCase()}`}
               aria-label={`${block.type.toLowerCase()} content`}
               maxLength="10000"
               rows={block.type === "HEADING" ? 1 : 3}

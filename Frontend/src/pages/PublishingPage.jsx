@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { publishingApi } from "../api.js";
+import { MistakeAwareInput, MistakeAwareTextarea } from "../components/MistakeAwareField.jsx";
 
 export default function PublishingPage({ token }) {
   const [feed, setFeed] = useState([]);
@@ -138,9 +139,9 @@ export default function PublishingPage({ token }) {
               }}>Cancel edit</button></p>}
               <form className="publishing-form" onSubmit={createPost}>
                 <label htmlFor="post-title">Title</label>
-                <input id="post-title" maxLength="200" required value={title} onChange={(event) => setTitle(event.target.value)} />
+                <MistakeAwareInput id="post-title" maxLength="200" required value={title} onChange={(event) => setTitle(event.target.value)} />
                 <label htmlFor="post-body">Your post</label>
-                <textarea id="post-body" maxLength="50000" required rows="8" value={body} onChange={(event) => setBody(event.target.value)} />
+                <MistakeAwareTextarea id="post-body" maxLength="50000" required rows="8" value={body} onChange={(event) => setBody(event.target.value)} />
                 <div className="feature-form-row">
                   <label htmlFor="post-visibility">Who can read it?</label>
                   <select id="post-visibility" value={visibility} onChange={(event) => {
@@ -200,7 +201,7 @@ export default function PublishingPage({ token }) {
                                 <option value="OTHER">Other</option>
                               </select>
                             </label>
-                            <textarea maxLength="1000" rows="2" placeholder="Additional context (optional)" value={reportDetails} onChange={(event) => setReportDetails(event.target.value)} />
+                            <MistakeAwareTextarea maxLength="1000" rows="2" placeholder="Additional context (optional)" value={reportDetails} onChange={(event) => setReportDetails(event.target.value)} />
                             <button className="feature-button secondary" disabled={busy}>Send report</button>
                           </form>
                         ) : <button className="report-link" onClick={() => setReportingPostId(post.id)}>Report post</button>}

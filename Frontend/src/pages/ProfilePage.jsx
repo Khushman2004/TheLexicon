@@ -3,6 +3,7 @@ import { io } from "socket.io-client";
 import { ArrowRight, Bookmark, Check, MessageCircle, Save, Shield, UserRound, Users } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { chatApi, getChatSocketUrl, networkApi } from "../api.js";
+import { MistakeAwareInput, MistakeAwareTextarea } from "../components/MistakeAwareField.jsx";
 import { EmptyPage, PageTitle } from "./WorkspaceComponents.jsx";
 
 export default function ProfilePage({ token, currentUserId, onProfileUpdated }) {
@@ -211,8 +212,8 @@ export default function ProfilePage({ token, currentUserId, onProfileUpdated }) 
 
       {isSelf && editing && (
         <form className="profile-edit-form" onSubmit={saveProfile}>
-          <label>Display name<input maxLength={100} value={form.fullName} onChange={(event) => setForm((current) => ({ ...current, fullName: event.target.value }))} /></label>
-          <label>Bio<textarea maxLength={500} rows={4} value={form.bio} onChange={(event) => setForm((current) => ({ ...current, bio: event.target.value }))} /></label>
+          <label>Display name<MistakeAwareInput maxLength={100} value={form.fullName} onChange={(event) => setForm((current) => ({ ...current, fullName: event.target.value }))} /></label>
+          <label>Bio<MistakeAwareTextarea maxLength={500} rows={4} value={form.bio} onChange={(event) => setForm((current) => ({ ...current, bio: event.target.value }))} /></label>
           <label>Avatar image URL<input type="url" maxLength={2048} value={form.avatarUrl} onChange={(event) => setForm((current) => ({ ...current, avatarUrl: event.target.value }))} placeholder="https://" /></label>
           <label className="profile-visibility-option"><input type="checkbox" checked={form.isPublic} onChange={(event) => setForm((current) => ({ ...current, isPublic: event.target.checked }))} /> Make profile visible in people search</label>
           <button className="button button-primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save profile"}</button>

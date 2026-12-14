@@ -35,20 +35,28 @@ Configure `CORS_ORIGINS` on all backend services to include the exact frontend o
 ## Using the app
 
 - Create an account or sign in. The bearer token is kept in browser local storage and cleared on sign out or when the API reports an expired session.
-- Choose or create a library from the left navigation. The `/libraries` route lists all your libraries; each `/libraries/:libraryId` route has its own model overview.
+- **Archives** contains your libraries, public-library discovery, and saved shelves. The `/libraries` route lists your libraries; each `/libraries/:libraryId` route has its own model overview.
 - Open one of the five model pages from the sidebar. Each model and content type has a bookmarkable URL, and browser back/forward navigation works.
 - Add, edit, and delete entries from the model pages. Open an entry's structured notes to add, rearrange, and reuse block templates; each save records a revision snapshot.
 - Reading spaces are books, papers, or articles. Open a reading space to reach its Words, Phrases, and Custom theories subsections, then add notes within the appropriate section.
 - Track a book, paper, or article's status, progress, rating, and review from its reading-space page.
 - From a library overview, make the library and each model public or private independently. A public model is viewable only while its library is public.
-- Use **Discover public** in the sidebar to browse other signed-in users' shared libraries and read their public models. Shared content is read-only.
-- Open **People & libraries** to search and follow readers, view profiles, browse public libraries, and save a library to **Saved shelves**.
-- Edit your profile at **Your profile**. Profile visibility controls whether the profile appears in people search.
+- Use **Discover libraries** in Archives to browse other signed-in users' shared libraries and read their public models. Shared content is read-only.
+- **Social** includes people and follows, communities, messages, profiles, notifications, and blog publishing. Search for readers, view profiles, and save a library to **Saved shelves**.
 - On a private library overview, create a time-limited invite URL. A signed-in recipient requests access; the owner approves or declines requests and can revoke access later. Approved private libraries are read-only and appear in **Saved shelves**.
 - **Messages** are live between mutual followers only. Chat history is persisted; online presence is shown only to mutual followers.
-- **Learning** turns your words, phrases, and idioms into spaced-repetition cards, daily goals, and review streaks.
+- **AI Practice** includes personal-library quiz and spaced-repetition review, written coaching, and optional voice conversation practice. The local Qwen model runs in a browser Web Worker with WebGPU; the user explicitly loads one personal library and relevant entries are retrieved locally as conversation context.
+- A writing checker marks a limited set of common spelling, phrasing, and punctuation issues in authored text. When an AI Practice library is loaded, it also flags close matches to words and phrases in that library. Hover an editor to read the general and library-specific explanations together. These deterministic suggestions are prompts to review—not a full grammar checker—and library matches can be false positives.
 - **Publishing** supports drafts, public/follower/subscriber-only posts, and a reader feed. Paid subscriptions require configured Stripe Connect and verified webhook credentials.
 - New accounts start with a short onboarding checklist. Account recovery and email verification are not enabled until an email delivery provider is configured.
 - Sign out from the clearly labeled control in the sidebar or top bar.
 
 All library writes are authenticated and scoped to the owner by LibraryService. Public and approved private library reads, network features, and chat require authentication.
+
+## AI Practice and free deployment
+
+The `/practice` page runs `Qwen2.5-0.5B-Instruct-q4f16_1-MLC` through `@mlc-ai/web-llm` in a browser Web Worker. Inference runs on the user's WebGPU-capable device; there is no AI provider key, paid inference API, AI backend service, or database migration. The existing authenticated LibraryService API fetches only the library the user selects. Prompt context is ranked in the browser and is not transmitted to an AI server.
+
+The first model load downloads model assets from Hugging Face and may take time and substantial storage; browser caching is used on later visits. The app can be hosted as a static frontend without additional AI hosting or inference charges, subject to the static host's limits and Hugging Face model availability. Local inference needs a recent Chrome/Edge-compatible browser and WebGPU-capable hardware; unsupported devices cannot use the AI coach. Speech-to-text and read-aloud use the browser's Web Speech APIs when present. Speech recognition can depend on the browser vendor's service and may not work offline or be available in every browser.
+
+To try it, sign in, open **AI Practice**, select and load one of your libraries, load the local model, and choose a practice mode. The chat is held in page memory only and is cleared when starting a new conversation or leaving the page. A selected library also personalizes the writing checker until another library is selected or you sign out.
