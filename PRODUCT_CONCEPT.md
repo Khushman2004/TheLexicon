@@ -66,7 +66,7 @@ Notes support ordered blocks such as headings, paragraphs, bullets, checklists, 
 
 ### AI practice and learning
 
-AI Practice brings together library-based quizzes, spaced-repetition review, and written or optional voice conversation practice. Study cards turn a user's own words and phrases into recall prompts; users reveal a definition, grade recall, set a daily target, and see due cards and review streaks. This is a lightweight study feature, not a full language course or lesson authoring system.
+AI Practice brings together a deterministic library vocabulary quiz, spaced-repetition review, and written or optional voice conversation practice. The quiz asks for a saved word or phrase based on its library note and checks the answer against the entry title in the browser; it does not depend on AI inference. Study cards turn a user's own words and phrases into recall prompts; users reveal a definition, grade recall, set a daily target, and see due cards and review streaks. This is a lightweight study feature, not a full language course or lesson authoring system.
 
 ### AI communication practice
 
