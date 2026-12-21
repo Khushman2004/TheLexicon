@@ -256,3 +256,32 @@ body, .main-panel { background: var(--paper); }
   .shelf-list a, .studio-tabs button, .study-hero a, .welcome-steps a { transition: transform .18s ease,background-color .18s ease; }
   .studio-tabs button:hover, .study-hero a:hover, .welcome-steps a:hover { transform: translateY(-2px); }
 }
+
+/* Daily plan and contextual navigation */
+.sidebar .primary-links { gap: 7px; margin-top: 36px; }
+.sidebar .primary-links a { font-size: 15px; min-height: 48px; }
+.journey-links { display: flex; flex-wrap: wrap; gap: 8px; max-width: 1210px; margin: 24px auto 0; padding-inline: clamp(18px,4vw,58px); }
+.journey-links a, .saved-shortcut, .plan-picker fieldset button {
+  display: inline-flex; gap: 8px; align-items: center; padding: 11px 15px;
+  border: 1px solid var(--line); background: white; color: var(--forest);
+  border-radius: 12px; text-decoration: none; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.journey-links a:hover, .saved-shortcut:hover, .plan-picker fieldset button:hover { background: #edf3e5; }
+.journey-links a[aria-current], .plan-picker button[aria-pressed=true] { background: #def2cb; border-color: #80a270; }
+.journey-links + .feature-page, .journey-links + .workspace { padding-top: 24px; }
+.saved-shortcut { margin-bottom: 22px; }
+.plan-picker fieldset { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 24px; border: 0; padding: 0; }
+.plan-picker legend { font-size: 18px; font-weight: 700; margin-bottom: 12px; }
+.plan-picker fieldset:first-child button { flex: 1 1 290px; text-align: left; min-height: 54px; }
+.plan-picker > button, .daily-question > button { margin: 0 9px 9px 0; }
+#warmup { scroll-margin-top: 90px; }
+.daily-question { margin-top: 16px; }
+.daily-question h3 { font: 500 clamp(21px,2vw,28px)/1.45 var(--serif); margin: 16px 0 22px; }
+.daily-question [role=status] { line-height: 1.6; }
+.daily-question a, .shelf-heading a { color: #285941; font-size: 14px; text-underline-offset: 4px; }
+@media(max-width:640px) {
+  .topbar .topbar-dropdown { display: none; }
+  .topbar .topbar-nav { flex-shrink: 0; }
+  .plan-picker fieldset button, .journey-links a { padding: 10px; font-size: 13px; }
+  .daily-question .feature-inline-form > * { width: 100%; }
+}

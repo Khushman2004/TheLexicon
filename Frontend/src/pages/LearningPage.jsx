@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { learningApi } from "../api.js";
 
@@ -93,7 +94,7 @@ export default function LearningPage({ token }) {
               <div><p className="eyebrow">SPACED REPETITION</p><h2>Ready to review</h2></div>
               <span>{cards.length} due</span>
             </div>
-            {cards.length === 0 ? <p className="feature-muted">All caught up. New cards will appear here when they’re due.</p> : (
+            {cards.length === 0 ? <p className="feature-muted">All caught up. <Link to="/home">Continue your daily plan</Link></p> : (
               <div className="review-card">
                 <span className="review-card-type">{selectedCard?.entryType?.toLowerCase() ?? cards[0].entryType.toLowerCase()}</span>
                 <h3>{selectedCard?.prompt ?? cards[0].prompt}</h3>

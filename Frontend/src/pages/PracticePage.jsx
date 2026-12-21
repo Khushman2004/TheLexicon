@@ -1,3 +1,5 @@
+import { Link, useSearchParams } from "react-router-dom";
+import { dailyPrompt, dailyWord, readPlan } from "../daily.js";
 import { useEffect, useRef, useState } from "react";
 import {
   BookOpen, Headphones, PenLine, ListChecks, WholeWord,
@@ -61,14 +63,19 @@ function getSpeechRecognition() {
   return window.SpeechRecognition ?? window.webkitSpeechRecognition ?? null;
 }
 
-export default function PracticePage({ token }) {
+export default function PracticePage({ token, userId }) {
+  const [params] = useSearchParams();
+  const plan = readPlan(userId);
+  const guided = params.get("daily") === plan.goal;
+  const { day, word } = dailyWord();
+  const completedKey = "lexicon.daily." + userId + "." + day + ".practice";
   const { setLibraryContext } = useMistakeContext();
   const [libraries, setLibraries] = useState([]);
   const [libraryId, setLibraryId] = useState("");
   const [knowledge, setKnowledge] = useState([]);
   const [quizSession, setQuizSession] = useState(null);
   const [vocabularySession, setVocabularySession] = useState(null);
-  const [mode, setMode] = useState("adaptive");
+  const [mode, setMode] = useState(guided ? plan.goal : "adaptive");
   const [messages, setMessages] = useState([INITIAL_MESSAGE]);
   const [draft, setDraft] = useState("");
 
@@ -81,6 +88,7 @@ export default function PracticePage({ token }) {
   const [notice, setNotice] = useState("");
   const recognitionRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const daily = guided && mode === plan.goal;
   const drill = mode === "quiz" || mode === "vocabulary";
   const selectedLibraryName = libraries.find((library) => String(library.id) === libraryId)?.name ?? "";
   const modeHelp = MODE_HELP[mode] ?? MODE_HELP.vocabulary;
@@ -179,6 +187,9 @@ export default function PracticePage({ token }) {
           sourceTitle ? `${title} · ${sourceTitle}` : title
         )),
       }]);
+      if (daily && nextMessages.filter(m => m.role === "user").length >= 2) {
+        localStorage.setItem(completedKey, mode);
+      }
       if (voiceRepliesEnabled) speakMessage(content);
     } catch (requestError) {
       setMessages((current) => current.filter((message) => message !== userMessage));
@@ -389,20 +400,21 @@ export default function PracticePage({ token }) {
   return (
     <section className="feature-page practice-page">
       <header className="feature-heading">
-        <p className="eyebrow">CHOOSE AN ACTIVITY</p>
-        <h1>Practice studio</h1>
+        <p className="eyebrow">{daily ? "DAILY EXERCISE" : "CHOOSE AN ACTIVITY"}</p>
+        <h1>{daily ? "Practice with " + word : "Practice studio"}</h1>
+        {daily && <p>{plan.level} / {plan.minutes} min. Reply once to finish this exercise.</p>}
       </header>
-      <div className="studio-tabs" role="group" aria-label="Practice mode">
+      {!guided && <div className="studio-tabs" role="group" aria-label="Practice mode">
         {MODES.map(item => <button key={item.id} type="button" aria-pressed={mode === item.id}
           className={"feature-button" + (mode === item.id ? "" : " secondary")}
           disabled={busy || loadingKnowledge || listening} onClick={() => handleModeChange(item.id)}><item.icon size={22} />{item.label}</button>)}
-      </div>
+      </div>}
       <p className="feature-muted">{drill ? "Library drills are scored in this browser." : "AI sessions send recent messages and relevant loaded notes to Groq. Your browser may process voice input online."}</p>
 
       {error && <div className="feature-alert" role="alert">{error}</div>}
       {notice && <div className="feature-success" role="status">{notice}</div>}
 
-      <details className="feature-card" key={mode} open={drill}>
+      {!guided && <details className="feature-card" key={mode} open={drill}>
         <summary>{knowledge.length ? selectedLibraryName : drill ? "Choose your library" : "Add library notes (optional)"}</summary>
           <div className="practice-library-picker">
             <label htmlFor="practice-library">Your library</label>
@@ -424,18 +436,18 @@ export default function PracticePage({ token }) {
               </button>
             </div>
           </div>
-      </details>
+      </details>}
       <section className="feature-card practice-chat-card">
         <div className="practice-chat-heading">
           <h2>{MODES.find(item => item.id === mode).label}</h2>
-          <button className="feature-button secondary" type="button" onClick={resetConversation} disabled={busy}>
+          {messages.length > 1 && <button className="feature-button secondary" type="button" onClick={resetConversation} disabled={busy}>
             <RotateCcw size={14} /> Start over
-          </button>
+          </button>}
         </div>
 
         {!drill && messages.length === 1 && <button className="feature-button" type="button"
-          disabled={busy || loadingKnowledge || listening} onClick={() => sendMessage(modeHelp.example)}>
-          <Sparkles size={16} />{modeHelp.example}
+          disabled={busy || loadingKnowledge || listening} onClick={() => sendMessage(daily ? dailyPrompt(plan, word) : modeHelp.example)}>
+          <Sparkles size={16} />{daily ? "Start my exercise" : modeHelp.example}
         </button>}
         <div className="practice-mode-help" aria-live="polite">
           <p>{mode === "quiz"
@@ -500,7 +512,8 @@ export default function PracticePage({ token }) {
           <div ref={messagesEndRef} />
         </div>
 
-        <form className="practice-composer" onSubmit={handleSend}>
+        {daily && messages.length >= 5 && !busy && <Link className="feature-success" to="/home">Daily practice complete. Return home</Link>}
+        {(!daily || messages.length > 1 || error) && <form className="practice-composer" onSubmit={handleSend}>
           <label className="sr-only" htmlFor="practice-message">Your answer or message</label>
           <MistakeAwareTextarea
             id="practice-message"
@@ -535,7 +548,7 @@ export default function PracticePage({ token }) {
               <Send size={15} /> {mode === "quiz" ? "Check answer" : mode === "vocabulary" ? "Check my sentence" : busy ? "Coach is replying…" : "Send to coach"}
             </button>
           </div>
-        </form>
+        </form>}
       </section>
     </section>
   );

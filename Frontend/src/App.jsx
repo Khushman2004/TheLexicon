@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Archive,
+  Home,
   BookMarked,
   Bell,
-  Bookmark,
   Check,
   Compass,
   Users,
@@ -17,7 +17,6 @@ import {
   PanelLeftOpen,
   Plus,
   PenLine,
-  Brain,
   UserRound,
   Sparkles,
   X,
@@ -29,7 +28,7 @@ import { MistakeContext } from "./ai/MistakeContext.jsx";
 import AuthPage from "./components/AuthPage.jsx";
 import EntryDialog from "./components/EntryDialog.jsx";
 import LibraryDialog from "./components/LibraryDialog.jsx";
-import LibrariesPage from "./pages/LibrariesPage.jsx";
+import LibrariesPage, { HomePage } from "./pages/LibrariesPage.jsx";
 import LibraryHomePage from "./pages/LibraryHomePage.jsx";
 import ModelPage from "./pages/ModelPage.jsx";
 import ReadingSpacePage from "./pages/ReadingSpacePage.jsx";
@@ -207,19 +206,21 @@ function AppSession() {
     const returnPath = location.state?.from
       || (location.pathname !== "/" && location.pathname !== "/login"
         ? `${location.pathname}${location.search}`
-        : "/libraries");
+        : "/home");
     navigate(mode === "register" ? "/welcome" : returnPath, {
       replace: true,
       state: mode === "register" ? { next: returnPath } : null,
     });
   }
 
-  async function handleCompleteOnboarding() {
+  async function handleCompleteOnboarding(plan) {
+    setPageError("");
     setOnboardingBusy(true);
     try {
-      const result = await authApi.completeOnboarding(token);
+      if (plan) localStorage.setItem("lexicon.plan." + user.id, JSON.stringify(plan));
+      const result = user.onboardingCompletedAt ? user : await authApi.completeOnboarding(token);
       setUser((current) => ({ ...current, onboardingCompletedAt: result.onboardingCompletedAt }));
-      navigate(location.state?.next || "/libraries", { replace: true });
+      navigate(location.state?.next || "/home", { replace: true });
     } catch (error) {
       setPageError(error.message);
     } finally {
@@ -298,6 +299,7 @@ function AppSession() {
 
   const firstName = user.fullName?.trim().split(/\s+/)[0] || user.username;
   const currentSectionLabel = activeLibrary?.name ?? (
+    location.pathname === "/home" ? "Today" : location.pathname === "/welcome" ? "Study plan" :
     location.pathname.startsWith("/community") ? "Community"
       : location.pathname.startsWith("/discover") ? "Discover"
         : location.pathname === "/saved" ? "Saved shelves"
@@ -305,8 +307,8 @@ function AppSession() {
             : location.pathname.startsWith("/messages") ? "Messages"
               : location.pathname === "/network" ? "People & libraries"
                 : location.pathname.startsWith("/profile") ? "Your profile"
-                  : location.pathname.startsWith("/learning") ? "Quiz & review"
-                    : location.pathname.startsWith("/practice") ? "AI Practice"
+                  : location.pathname.startsWith("/learning") ? "Flashcards"
+                    : location.pathname.startsWith("/practice") ? "AI Tutor"
                       : location.pathname.startsWith("/publish") ? "Publishing"
                 : "Your libraries"
   );
@@ -341,38 +343,26 @@ function AppSession() {
           <button className="icon-button mobile-close" onClick={() => setMobileNavOpen(false)} aria-label="Close menu"><X size={18} /></button>
         </div>
 
-        <div className="sidebar-section sidebar-nav-section">
-          <span className="sidebar-label">WORKSPACE</span>
-          <nav className="social-nav" aria-label="Archives">
-            <Link className={`category-nav-item ${location.pathname.startsWith("/libraries") ? "selected" : ""}`} to="/libraries" onClick={() => setMobileNavOpen(false)}><Archive size={16} /><span>Home</span></Link>
-            <Link className={`category-nav-item ${location.pathname.startsWith("/discover") ? "selected" : ""}`} to="/discover" onClick={() => setMobileNavOpen(false)}><Compass size={16} /><span>Discover libraries</span></Link>
-            <Link className={`category-nav-item ${location.pathname === "/saved" ? "selected" : ""}`} to="/saved" onClick={() => setMobileNavOpen(false)}><Bookmark size={16} /><span>Saved</span></Link>
-          </nav>
-        </div>
-
-        <div className="sidebar-section sidebar-nav-section">
-          <span className="sidebar-label">LEARN</span>
-          <nav className="social-nav" aria-label="AI practice">
-            <Link className={`category-nav-item ${location.pathname.startsWith("/learning") ? "selected" : ""}`} to="/learning" onClick={() => setMobileNavOpen(false)}><Brain size={16} /><span>Flashcards</span></Link>
-            <Link className={`category-nav-item ${location.pathname.startsWith("/practice") ? "selected" : ""}`} to="/practice" onClick={() => setMobileNavOpen(false)}><Sparkles size={16} /><span>Practice</span></Link>
-          </nav>
-        </div>
-
-        <div className="sidebar-section sidebar-nav-section">
-          <span className="sidebar-label">COMMUNITY</span>
-          <nav className="social-nav" aria-label="Social">
-            <Link className={`category-nav-item ${location.pathname === "/network" || location.pathname.startsWith("/profiles/") || location.pathname.startsWith("/connections/") ? "selected" : ""}`} to="/network" onClick={() => setMobileNavOpen(false)}><Users size={16} /><span>People</span></Link>
-            <Link className={`category-nav-item ${location.pathname.startsWith("/community") ? "selected" : ""}`} to="/community" onClick={() => setMobileNavOpen(false)}><Users size={16} /><span>Communities</span></Link>
-            <Link className={`category-nav-item ${location.pathname.startsWith("/messages") ? "selected" : ""}`} to="/messages" onClick={() => setMobileNavOpen(false)}><MessageCircle size={16} /><span>Messages</span></Link>
-            <Link className={`category-nav-item ${location.pathname.startsWith("/publish") ? "selected" : ""}`} to="/publish" onClick={() => setMobileNavOpen(false)}><PenLine size={16} /><span>Publishing</span></Link>
-            <Link className={`category-nav-item ${location.pathname.startsWith("/profile") ? "selected" : ""}`} to="/profile" onClick={() => setMobileNavOpen(false)}><UserRound size={16} /><span>Your profile</span></Link>
-          </nav>
-        </div>
+        <nav className="sidebar-section social-nav primary-links" aria-label="Main">
+          {[
+            ["/home", "Home", Home, ["/home", "/welcome"]],
+            ["/libraries", "Library", Archive, ["/libraries", "/saved"]],
+            ["/practice", "AI Tutor", Sparkles, ["/practice", "/learning"]],
+            ["/discover", "Explore", Compass, ["/discover", "/network", "/community", "/publish", "/connections", "/profiles"]],
+            ["/profile", "Profile", UserRound, ["/profile"]],
+          ].map(([path, label, Icon, routes]) => {
+            const selected = routes.some(route => location.pathname === route || location.pathname.startsWith(route + "/"));
+            return <Link key={path} className={selected ? "category-nav-item selected" : "category-nav-item"}
+              aria-current={selected ? "location" : undefined} to={path} onClick={() => setMobileNavOpen(false)}>
+              <Icon size={18}/>{label}
+            </Link>;
+          })}
+        </nav>
 
         {activeLibrary && (
           <div className="sidebar-section model-sidebar-section">
             <span className="sidebar-label">LIBRARY SECTIONS</span>
-            <nav className="category-nav" aria-label="Library models">
+            <nav className="category-nav" aria-label="Library collections">
               {MODEL_PAGES.map((model) => {
                 const Icon = model.icon;
                 return (
@@ -412,12 +402,13 @@ function AppSession() {
             </button>
             <button className="icon-button mobile-menu" onClick={() => setMobileNavOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
             <div className="breadcrumb">
-              <Link to="/libraries">Home</Link><ChevronRight size={13} />
+              <Link to="/home">Home</Link><ChevronRight size={13} />
               <strong>{currentSectionLabel}</strong>
             </div>
           </div>
 
           <nav className="topbar-nav" aria-label="Primary sections">
+            <Link className="topbar-nav-item" to="/messages" title="Messages" aria-label="Messages"><MessageCircle size={18}/></Link>
             <div className="topbar-dropdown" ref={libraryMenuRef}>
               <button
                 type="button"
@@ -507,9 +498,21 @@ function AppSession() {
           </div>
         )}
 
+        {["/discover", "/network", "/community", "/publish"].some(path => location.pathname.startsWith(path)) &&
+          <nav className="journey-links" aria-label="Explore">
+            {[[Compass, "/discover", "Libraries"], [Users, "/network", "People"], [MessageCircle, "/community", "Communities"], [PenLine, "/publish", "Publishing"]].map(([Icon, path, title]) =>
+              <Link key={path} to={path} aria-current={location.pathname.startsWith(path) ? "page" : undefined}><Icon size={16}/>{title}</Link>)}
+          </nav>}
+        {["/practice", "/learning"].includes(location.pathname) &&
+          <nav className="journey-links" aria-label="Learn">
+            <Link to="/practice" aria-current={location.pathname === "/practice" ? "page" : undefined}>Practice</Link>
+            <Link to="/learning" aria-current={location.pathname === "/learning" ? "page" : undefined}>Flashcards</Link>
+          </nav>}
         <Routes>
-          <Route path="/libraries" element={<LibrariesPage token={token} firstName={firstName} libraries={libraries} loading={loadingLibraries} onCreate={() => setDialog({ type: "library" })} />} />
-          <Route path="/welcome" element={<WelcomePage onComplete={handleCompleteOnboarding} busy={onboardingBusy} error={pageError} />} />
+          <Route path="/home" element={<HomePage key={user.id} userId={user.id} firstName={firstName} token={token}
+            libraries={libraries} loading={loadingLibraries} onLibraryCreated={library => setLibraries(current => [...current, library])}/>} />
+          <Route path="/libraries" element={<LibrariesPage libraries={libraries} loading={loadingLibraries} onCreate={() => setDialog({ type: "library" })} />} />
+          <Route path="/welcome" element={<WelcomePage userId={user.id} onComplete={handleCompleteOnboarding} busy={onboardingBusy} />} />
           <Route path="/community" element={<CommunityPage token={token} currentUser={user} />} />
           <Route path="/community/:communityId" element={<CommunityPage token={token} currentUser={user} />} />
           <Route path="/network" element={<NetworkPage token={token} />} />
@@ -517,7 +520,7 @@ function AppSession() {
           <Route path="/saved" element={<SavedLibrariesPage token={token} />} />
           <Route path="/profile" element={<ProfilePage token={token} currentUserId={user.id} onProfileUpdated={(profile) => setUser((current) => ({ ...current, ...profile }))} />} />
           <Route path="/learning" element={<LearningPage token={token} />} />
-          <Route path="/practice" element={<PracticePage token={token} />} />
+          <Route path="/practice" element={<PracticePage key={location.search} userId={user.id} token={token} />} />
           <Route path="/publish" element={<PublishingPage token={token} />} />
           <Route path="/profiles/:userId" element={<ProfilePage token={token} currentUserId={user.id} onProfileUpdated={(profile) => setUser((current) => ({ ...current, ...profile }))} />} />
           <Route path="/connections/:userId/:direction" element={<ConnectionsPage token={token} currentUserId={user.id} />} />
@@ -570,7 +573,7 @@ function AppSession() {
             path="/libraries/:libraryId/reading-spaces/:spaceId/details"
             element={activeLibrary ? <ReadingSpacePage token={token} library={activeLibrary} /> : <PageLoading loading={loadingLibraries} />}
           />
-          <Route path="*" element={<Navigate to="/libraries" replace />} />
+          <Route path="*" element={<Navigate to="/home" replace />} />
         </Routes>
       </main>
 
