@@ -1,8 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import sql from "mssql/msnodesqlv8.js";
+
 import { createDatabaseConfig } from "../../databaseConfig.js";
 
+const remote = Boolean(createDatabaseConfig().user);
+const { default: sql } = remote ? await import("mssql") : await import("mssql/msnodesqlv8.js");
 const scriptPath = fileURLToPath(new URL("../../../Db/TheLexicon.sql", import.meta.url));
 const script = await readFile(scriptPath, "utf8");
 const pools = new Map();
@@ -23,6 +25,7 @@ try {
     const useDatabase = rawBatch.match(/^\s*USE\s+\[([^\]]+)\]\s*;?\s*$/im);
     if (useDatabase) activeDatabase = useDatabase[1];
 
+    if (remote && activeDatabase === "master") continue;
     const batch = rawBatch
       .replace(/^\s*USE\s+\[[^\]]+\]\s*;?\s*$/im, "")
       .trim();

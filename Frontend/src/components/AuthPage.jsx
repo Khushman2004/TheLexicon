@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, BookOpen, Eye, EyeOff, Feather, Sparkles } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Feather } from "lucide-react";
 
 export default function AuthPage({ onAuthenticate }) {
   const [mode, setMode] = useState("login");
@@ -43,43 +43,24 @@ export default function AuthPage({ onAuthenticate }) {
       <section className="auth-story">
         <div className="auth-brand">
           <div className="brand-mark"><Feather size={21} strokeWidth={1.8} /></div>
-          <span>the lexicon</span>
+          <span>Lexicon</span>
         </div>
         <div className="auth-story-copy">
-          <p className="eyebrow"><Sparkles size={14} /> A little more wonder, every day</p>
-          <h1>Keep the words<br />that <em>stay with you.</em></h1>
-          <p className="auth-intro">
-            A personal home for new words, half-remembered phrases, books in progress,
-            and all the language you don&apos;t want to lose.
-          </p>
-          <div className="story-note">
-            <span className="note-rule" />
-            <p>“Words are, of course, the most powerful drug used by mankind.”</p>
-            <span className="note-byline">— Rudyard Kipling</span>
-          </div>
+          <h1>Read deeper.<br /><em>Speak freely.</em></h1>
         </div>
-        <div className="story-bottom">
-          <span>YOUR PRIVATE CORNER OF THE INTERNET</span>
-          <span>EST. FOR THE CURIOUS</span>
-        </div>
-        <div className="story-orbit orbit-one" />
-        <div className="story-orbit orbit-two" />
-        <div className="story-seed">a.</div>
       </section>
 
       <section className="auth-form-side">
         <div className="auth-mobile-brand">
           <div className="brand-mark"><Feather size={19} /></div>
-          <span>the lexicon</span>
+          <span>Lexicon</span>
         </div>
         <div className="auth-card">
-          <div className="auth-card-icon"><BookOpen size={20} /></div>
-          <p className="eyebrow">{isRegistering ? "YOUR STORY STARTS HERE" : "WELCOME BACK"}</p>
-          <h2>{isRegistering ? "Make room for words." : "Good to see you."}</h2>
+          <h2>{isRegistering ? "Create an account" : "Welcome back"}</h2>
           <p className="auth-subtitle">
             {isRegistering
               ? "Create your account and start collecting."
-              : "Pick up right where your curiosity left off."}
+              : "Sign in to your libraries and practice sessions."}
           </p>
 
           <div className="auth-tabs" role="tablist" aria-label="Account access">
@@ -108,7 +89,7 @@ export default function AuthPage({ onAuthenticate }) {
               <>
                 <label>
                   Your name <span className="optional-label">OPTIONAL</span>
-                  <input name="fullName" type="text" autoComplete="name" placeholder="How should we call you?" maxLength={100} />
+                  <input name="fullName" type="text" autoComplete="name" placeholder="Your name" maxLength={100} />
                 </label>
                 <label>
                   Username
@@ -116,7 +97,7 @@ export default function AuthPage({ onAuthenticate }) {
                     name="username"
                     type="text"
                     autoComplete="username"
-                    placeholder="A name for your corner"
+                    placeholder="Choose a username"
                     minLength={3}
                     maxLength={32}
                     pattern="[a-zA-Z0-9_]{3,32}"
@@ -161,22 +142,19 @@ export default function AuthPage({ onAuthenticate }) {
             </label>
             {error && <p className="form-error" role="alert">{error}</p>}
             <button className="button button-primary auth-submit" disabled={busy} type="submit">
-              {busy ? "One moment…" : isRegistering ? "Create my account" : "Sign in to your library"}
+              {busy ? "One moment…" : isRegistering ? "Create my account" : "Sign in"}
               {!busy && <ArrowRight size={17} />}
             </button>
           </form>
 
           <p className="auth-footnote">
-            {isRegistering ? "Already have a little corner here?" : "New to The Lexicon?"}
+            {isRegistering ? "Already have an account?" : "New to The Lexicon?"}
             {" "}
             <button type="button" onClick={() => changeMode(isRegistering ? "login" : "register")}>
               {isRegistering ? "Sign in" : "Create an account"}
             </button>
           </p>
-          <p className="privacy-note">Your library is yours alone. Always.</p>
         </div>
-        <span className="auth-decoration decoration-one">Aa</span>
-        <span className="auth-decoration decoration-two">“ ”</span>
       </section>
     </main>
   );

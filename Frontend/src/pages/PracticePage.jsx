@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  BookOpen,
+  BookOpen, Headphones, PenLine, ListChecks, WholeWord,
   Mic,
   MicOff,
   RotateCcw,
@@ -9,11 +9,7 @@ import {
   Volume2,
 } from "lucide-react";
 import {
-  createCoachSystemPrompt,
-  loadLibraryKnowledge,
-  loadLocalEngine,
-  selectRelevantKnowledge,
-  supportsLocalCoach,
+  loadLibraryKnowledge, selectRelevantKnowledge,
 } from "../ai/localCoach.js";
 import {
   createQuizQuestion,
@@ -25,33 +21,39 @@ import {
   shuffleQuizEntries,
 } from "../ai/libraryQuiz.js";
 import { useMistakeContext } from "../ai/MistakeContext.jsx";
-import { libraryApi } from "../api.js";
+import { learningApi, libraryApi } from "../api.js";
 import { MistakeAwareTextarea } from "../components/MistakeAwareField.jsx";
 
 const MODES = [
-  { id: "quiz", label: "Quiz me on my library" },
-  { id: "vocabulary", label: "Use my vocabulary" },
-  { id: "reading", label: "Discuss my reading" },
-  { id: "writing", label: "Improve my writing" },
+  { id: "adaptive", icon: Sparkles, label: "AI quiz" },
+  { id: "speaking", icon: Headphones, label: "Speaking" },
+  { id: "reading", icon: BookOpen, label: "Reading" },
+  { id: "writing", icon: PenLine, label: "Writing" },
+  { id: "quiz", icon: ListChecks, label: "Library quiz" },
+  { id: "vocabulary", icon: WholeWord, label: "Word drills" },
 ];
 
 const INITIAL_MESSAGE = {
   role: "assistant",
-  content: "Choose a mode above. Load a library for vocabulary practice or a quiz. Those exercises use your saved entries directly; the optional AI coach is for open-ended conversation and writing.",
+  content: "What would you like to work on today?",
 };
 
 const MODE_HELP = {
-  vocabulary: {
-    description: "Write a sentence using a word or phrase from your loaded library. The coach can suggest a word and help you use it naturally.",
-    example: "Example: Help me use one of my new words.",
+  adaptive: {
+    description: "Choose a topic. Get one question at a time, hints and feedback.",
+    example: "Quiz me on confusing English words. Start at intermediate level.",
+  },
+  speaking: {
+    description: "Use the mic or type your reply. Review the transcript before sending. Turn on voice replies to hear the coach.",
+    example: "Play a barista and help me order breakfast in English.",
   },
   reading: {
-    description: "Ask about a book, article, or note in your loaded library. The coach will use the library context you selected.",
-    example: "Example: Ask me what I thought about my reading.",
+    description: "Paste a passage or try a short story with comprehension questions.",
+    example: "Write a short mystery and test my understanding.",
   },
   writing: {
-    description: "Type a sentence or a short paragraph. Ask for feedback or a clearer way to express your idea.",
-    example: "Example: Give me a writing prompt.",
+    description: "Share a draft for feedback or try a writing challenge.",
+    example: "Give me a writing prompt.",
   },
 };
 
@@ -66,11 +68,10 @@ export default function PracticePage({ token }) {
   const [knowledge, setKnowledge] = useState([]);
   const [quizSession, setQuizSession] = useState(null);
   const [vocabularySession, setVocabularySession] = useState(null);
-  const [mode, setMode] = useState("vocabulary");
+  const [mode, setMode] = useState("adaptive");
   const [messages, setMessages] = useState([INITIAL_MESSAGE]);
   const [draft, setDraft] = useState("");
-  const [modelStatus, setModelStatus] = useState("idle");
-  const [modelProgress, setModelProgress] = useState("");
+
   const [busy, setBusy] = useState(false);
   const [voiceRepliesEnabled, setVoiceRepliesEnabled] = useState(false);
   const [loadingLibraries, setLoadingLibraries] = useState(true);
@@ -80,7 +81,7 @@ export default function PracticePage({ token }) {
   const [notice, setNotice] = useState("");
   const recognitionRef = useRef(null);
   const messagesEndRef = useRef(null);
-  const supported = supportsLocalCoach();
+  const drill = mode === "quiz" || mode === "vocabulary";
   const selectedLibraryName = libraries.find((library) => String(library.id) === libraryId)?.name ?? "";
   const modeHelp = MODE_HELP[mode] ?? MODE_HELP.vocabulary;
   const quizEntries = getQuizEntries(knowledge);
@@ -101,7 +102,7 @@ export default function PracticePage({ token }) {
   }, [token]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    if (messages.length > 1) messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, busy]);
 
   useEffect(() => () => {
@@ -121,7 +122,7 @@ export default function PracticePage({ token }) {
       setVocabularySession(null);
       setLibraryContext(entries, libraries.find((library) => String(library.id) === libraryId)?.name ?? "");
       setNotice(entries.length
-        ? `Loaded ${entries.length} entries from this library. Context stays in this browser.`
+        ? `Loaded ${entries.length} entries from this library. `
         : "This library is empty. Add words or reading notes to personalize practice.");
     } catch (requestError) {
       setError(requestError.message);
@@ -130,29 +131,15 @@ export default function PracticePage({ token }) {
     }
   }
 
-  async function handleLoadModel() {
-    setModelStatus("loading");
-    setError("");
-    setModelProgress("Preparing the local model…");
-    try {
-      await loadLocalEngine((progress) => setModelProgress(progress));
-      setModelStatus("ready");
-      setModelProgress("Local model is ready.");
-    } catch (requestError) {
-      setModelStatus("error");
-      setError(requestError.message);
-      setModelProgress("");
-    }
-  }
 
   async function sendMessage(messageText = draft) {
     const text = messageText.trim();
     if (!text || busy) return;
-    if (isQuizStartCommand(text)) {
+    if (drill && isQuizStartCommand(text)) {
       startQuiz(text);
       return;
     }
-    if (isVocabularyStartCommand(text)) {
+    if (drill && isVocabularyStartCommand(text)) {
       startVocabularyPractice(text);
       return;
     }
@@ -164,7 +151,7 @@ export default function PracticePage({ token }) {
       submitVocabularySentence(text);
       return;
     }
-    if (modelStatus !== "ready") return;
+
     setDraft("");
     setError("");
     setNotice("");
@@ -179,17 +166,12 @@ export default function PracticePage({ token }) {
 
     try {
       const references = selectRelevantKnowledge(knowledge, text, mode);
-      const engine = await loadLocalEngine();
-      const result = await engine.chat.completions.create({
-        messages: [
-          { role: "system", content: createCoachSystemPrompt(mode, references) },
-          ...nextMessages.map(({ role, content }) => ({ role, content })),
-        ],
-        temperature: 0.65,
-        max_tokens: 220,
+      const { content } = await learningApi.coach(token, {
+        mode,
+        notes: references.map(entry => entry.snippet).join("\n").slice(0, 4500),
+        messages: nextMessages.filter(m => m !== INITIAL_MESSAGE)
+          .map(({ role, content }) => ({ role, content: content.slice(0, 3000) })),
       });
-      const content = result.choices[0]?.message?.content?.trim();
-      if (!content) throw new Error("The local model returned an empty response. Please try again.");
       setMessages((current) => [...current, {
         role: "assistant",
         content,
@@ -201,7 +183,9 @@ export default function PracticePage({ token }) {
     } catch (requestError) {
       setMessages((current) => current.filter((message) => message !== userMessage));
       setDraft(text);
-      setError(requestError.message);
+      setError(requestError.status === 404
+        ? "The coach endpoint is missing. Restart LearningService with the latest code and check the learning API address."
+        : requestError.message);
     } finally {
       setBusy(false);
     }
@@ -343,11 +327,8 @@ export default function PracticePage({ token }) {
   }
 
   function handleModeChange(nextMode) {
+    resetConversation();
     setMode(nextMode);
-    setQuizSession(null);
-    setVocabularySession(null);
-    setMessages([INITIAL_MESSAGE]);
-    setDraft("");
   }
 
   function startListening() {
@@ -408,26 +389,21 @@ export default function PracticePage({ token }) {
   return (
     <section className="feature-page practice-page">
       <header className="feature-heading">
-        <p className="eyebrow">YOUR IDEAS, IN CONVERSATION</p>
-        <h1>AI practice coach</h1>
-        <p>Quiz yourself on saved vocabulary or load the free local coach for conversation and writing practice.</p>
+        <p className="eyebrow">CHOOSE AN ACTIVITY</p>
+        <h1>Practice studio</h1>
       </header>
-
-      <div className="practice-privacy-note">
-        <Sparkles size={17} />
-        <p><strong>Private by design:</strong> quizzes and vocabulary exercises run in this browser and do not use an AI model. For open-ended conversation or writing practice, library excerpts and chat go only to the local model in this browser, not an AI API. Model files download from Hugging Face the first time. Browser speech recognition may use your browser provider's service.</p>
+      <div className="studio-tabs" role="group" aria-label="Practice mode">
+        {MODES.map(item => <button key={item.id} type="button" aria-pressed={mode === item.id}
+          className={"feature-button" + (mode === item.id ? "" : " secondary")}
+          disabled={busy || loadingKnowledge || listening} onClick={() => handleModeChange(item.id)}><item.icon size={22} />{item.label}</button>)}
       </div>
+      <p className="feature-muted">{drill ? "Library drills are scored in this browser." : "AI sessions send recent messages and relevant loaded notes to Groq. Your browser may process voice input online."}</p>
 
       {error && <div className="feature-alert" role="alert">{error}</div>}
       {notice && <div className="feature-success" role="status">{notice}</div>}
 
-      <section className="feature-card practice-setup">
-        <div className="practice-setup-grid">
-          <div>
-            <p className="eyebrow">1 · PERSONAL CONTEXT</p>
-            <h2>Choose what to practice with</h2>
-            <p className="feature-muted">Load one library to use its saved entries in the quiz or as context for AI coaching.</p>
-          </div>
+      <details className="feature-card" key={mode} open={drill}>
+        <summary>{knowledge.length ? selectedLibraryName : drill ? "Choose your library" : "Add library notes (optional)"}</summary>
           <div className="practice-library-picker">
             <label htmlFor="practice-library">Your library</label>
             <div className="feature-inline-form">
@@ -438,61 +414,29 @@ export default function PracticePage({ token }) {
                 setVocabularySession(null);
                 setMessages([INITIAL_MESSAGE]);
                 setLibraryContext([], "");
-              }} disabled={loadingLibraries || loadingKnowledge || !libraries.length}>
+              }} disabled={busy || loadingLibraries || loadingKnowledge || !libraries.length}>
                 {libraries.length
                   ? libraries.map((library) => <option value={library.id} key={library.id}>{library.name}</option>)
                   : <option value="">No libraries found</option>}
               </select>
-              <button className="feature-button secondary" type="button" onClick={handleLoadLibrary} disabled={!libraryId || loadingKnowledge}>
+              <button className="feature-button secondary" type="button" onClick={handleLoadLibrary} disabled={busy || !libraryId || loadingKnowledge}>
                 <BookOpen size={15} /> {loadingKnowledge ? "Loading…" : knowledge.length ? "Reload context" : "Load context"}
               </button>
             </div>
-            {knowledge.length > 0 && <span className="practice-context-count">{knowledge.length} entries available for local retrieval</span>}
           </div>
-        </div>
-      </section>
-
-      <section className="feature-card practice-setup">
-        <div className="practice-setup-grid">
-          <div>
-            <p className="eyebrow">2 · LOCAL AI MODEL</p>
-            <h2>{modelStatus === "ready" ? "Conversation coach is ready" : "Optional: load the AI conversation coach"}</h2>
-            <p className="feature-muted">Library quizzes and vocabulary exercises work without this model. Load it for open-ended conversation, reading, and writing practice. It runs on this device, needs WebGPU, and downloads model files the first time.</p>
-          </div>
-          <div className="practice-model-controls">
-            {!supported ? (
-              <p className="practice-support-warning">This device cannot run the AI conversation coach because WebGPU is unavailable. The library quiz still works without it.</p>
-            ) : modelStatus === "ready" ? (
-              <span className="practice-ready-status">Local model loaded and cached by your browser.</span>
-            ) : (
-              <button className="feature-button" type="button" onClick={handleLoadModel} disabled={modelStatus === "loading"}>
-                <Sparkles size={15} /> {modelStatus === "loading" ? "Loading model…" : modelStatus === "error" ? "Retry model download" : "Load free local model"}
-              </button>
-            )}
-            {modelProgress && <span className="practice-model-progress" role="status">{modelProgress}</span>}
-          </div>
-        </div>
-      </section>
-
+      </details>
       <section className="feature-card practice-chat-card">
         <div className="practice-chat-heading">
-          <div>
-            <p className="eyebrow">3 · PRACTICE</p>
-              <h2>Start a practice session</h2>
-              <p className="feature-muted">Choose a mode below. For a library quiz, start the quiz and answer each question. For AI coaching, type a message and send it to the coach.</p>
-          </div>
+          <h2>{MODES.find(item => item.id === mode).label}</h2>
           <button className="feature-button secondary" type="button" onClick={resetConversation} disabled={busy}>
             <RotateCcw size={14} /> Start over
           </button>
         </div>
 
-        <div className="practice-mode-picker">
-          <label htmlFor="practice-mode">What would you like to practice?</label>
-          <select id="practice-mode" value={mode} onChange={(event) => handleModeChange(event.target.value)} disabled={busy}>
-            {MODES.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
-          </select>
-        </div>
-
+        {!drill && messages.length === 1 && <button className="feature-button" type="button"
+          disabled={busy || loadingKnowledge || listening} onClick={() => sendMessage(modeHelp.example)}>
+          <Sparkles size={16} />{modeHelp.example}
+        </button>}
         <div className="practice-mode-help" aria-live="polite">
           <p>{mode === "quiz"
             ? "Answer each question with the word, phrase, or idiom that matches your library note. Answers are checked against the saved entry title."
@@ -502,7 +446,7 @@ export default function PracticePage({ token }) {
           {knowledge.length > 0 ? (
             <span className="practice-loaded-library">Using “{selectedLibraryName}” · {mode === "quiz" ? `${quizEntries.length} quiz-ready words or phrases` : `${knowledge.length} entries loaded`}</span>
           ) : (
-            <span className="practice-library-reminder">No library loaded yet. Load one above for library-based practice.</span>
+            <span className="practice-library-reminder">{drill ? "Load a library above to begin." : "No library required."}</span>
           )}
           {mode === "quiz" && knowledge.length > 0 && !quizEntries.length && (
             <span className="practice-library-reminder">Add a word, phrase, or idiom with a meaning or note to create quiz questions.</span>
@@ -537,8 +481,8 @@ export default function PracticePage({ token }) {
           )}
         </div>
 
-        <div className="practice-transcript" aria-live="polite">
-          {messages.map((message, index) => (
+        <div className="practice-transcript" hidden={messages.length === 1 && !busy} aria-live="polite">
+          {messages.filter(message => message !== INITIAL_MESSAGE).map((message, index) => (
             <article className={`practice-message practice-message-${message.role}`} key={`${index}-${message.role}`}>
               <span className="practice-message-author">{message.role === "assistant" ? "Lexicon coach" : "You"}</span>
               <p>{message.content}</p>
@@ -552,7 +496,7 @@ export default function PracticePage({ token }) {
               )}
             </article>
           ))}
-          {busy && <div className="practice-thinking" role="status">Thinking on your device…</div>}
+          {busy && <div className="practice-thinking" role="status">Preparing feedback…</div>}
           <div ref={messagesEndRef} />
         </div>
 
@@ -566,14 +510,14 @@ export default function PracticePage({ token }) {
               ? quizSession ? "Type the matching word or phrase…" : "Select Start quiz above first…"
               : mode === "vocabulary"
                 ? vocabularySession ? "Write a sentence using the word above…" : "Select Start vocabulary practice above first…"
-              : modelStatus === "ready" ? modeHelp.example : "Load the local model in step 2 before sending a message…"}
+              : "Type a topic, passage or reply..." }
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            disabled={busy || (mode === "quiz" ? !quizSession : mode === "vocabulary" ? !vocabularySession : modelStatus !== "ready")}
+            disabled={busy || (mode === "quiz" ? !quizSession : mode === "vocabulary" ? !vocabularySession : loadingKnowledge)}
           />
           <div className="practice-composer-actions">
             {speechAvailable && (
-              <button className={`feature-button secondary ${listening ? "practice-listening" : ""}`} type="button" onClick={listening ? () => recognitionRef.current?.stop() : startListening} disabled={busy || (mode === "quiz" ? !quizSession : mode === "vocabulary" ? !vocabularySession : modelStatus !== "ready")} aria-label={listening ? "Stop voice input" : "Start voice input"}>
+              <button className={`feature-button secondary ${listening ? "practice-listening" : ""}`} type="button" onClick={listening ? () => recognitionRef.current?.stop() : startListening} disabled={busy || (mode === "quiz" ? !quizSession : mode === "vocabulary" ? !vocabularySession : loadingKnowledge)} aria-label={listening ? "Stop voice input" : "Start voice input"}>
                 {listening ? <MicOff size={16} /> : <Mic size={16} />}
                 {listening ? "Stop listening" : "Speak"}
               </button>
@@ -587,7 +531,7 @@ export default function PracticePage({ token }) {
                 Read replies aloud
               </label>
             )}
-            <button className="feature-button" type="submit" disabled={!draft.trim() || busy || (mode === "quiz" ? !quizSession : mode === "vocabulary" ? !vocabularySession : modelStatus !== "ready")}>
+            <button className="feature-button" type="submit" disabled={!draft.trim() || busy || (mode === "quiz" ? !quizSession : mode === "vocabulary" ? !vocabularySession : loadingKnowledge)}>
               <Send size={15} /> {mode === "quiz" ? "Check answer" : mode === "vocabulary" ? "Check my sentence" : busy ? "Coach is replying…" : "Send to coach"}
             </button>
           </div>

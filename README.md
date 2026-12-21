@@ -1,5 +1,10 @@
 # The Lexicon
 
+
+powershell -NoProfile -Command "([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)" --> should return true
+sc.exe stop "MSSQL$SQLEXPRESS"
+sc.exe start "MSSQL$SQLEXPRESS"
+
 The Lexicon is a personal library for collecting words, phrases, reading notes, poetry, and research. It consists of a React frontend, six Node.js/Express backend services, and a Microsoft SQL Server database.
 
 For the product vision and how the different areas fit together, read the [Product Concept](./PRODUCT_CONCEPT.md).
@@ -24,7 +29,7 @@ For the product vision and how the different areas fit together, read the [Produ
 
 ## Technology
 
-- **Frontend:** React 18, React Router, Vite, Lucide icons, WebLLM/WebGPU local inference, and browser speech APIs
+- **Frontend:** React 18, React Router, Vite, Lucide icons, and browser speech APIs
 - **Backend:** Node.js ES modules, Express 5, Socket.IO
 - **Database:** Microsoft SQL Server, accessed via `mssql`, `msnodesqlv8`, and Microsoft ODBC Driver 17 or 18
 
@@ -241,9 +246,9 @@ For deployment, configure `CORS_ORIGINS` on all backend services to the exact fr
 6. ChatService validates shared sessions and mutual follows for every conversation and message. Socket.IO pushes persisted messages and mutual-follower presence.
 7. LearningService stores owner-scoped cards, review grades, goals, and streak history.
 8. PublishingService serves posts and feed access, gates paid posts on active subscriptions, processes Stripe webhooks, and provides admin report moderation.
-9. AI Practice provides a local vocabulary quiz from loaded library entries, spaced-repetition review, written coaching, and optional browser voice interaction. Quiz questions and exact-answer checks run in the browser and do not require the Qwen model. Conversation coaching runs the open-weight Qwen 2.5 0.5B model in a browser Web Worker using WebGPU. The page loads only a library explicitly selected by the signed-in user and retrieves relevant entries locally for each turn; chat and library excerpts are not sent to an AI backend. The shared writing checker flags a limited set of general language issues and possible matches to that selected library in authored text.
+9. AI Practice uses the authenticated LearningService for adaptive quizzes, speaking, reading and writing. Recent messages and selected library excerpts go to Groq. Library drills still work without an API key.
 
-The local model is free to run and does not require an AI API key or separate backend service. Its first-use model download is served from Hugging Face and may be large; subsequent visits can use browser caching. It requires a recent WebGPU-capable browser/device. Voice input/output use browser speech APIs when available; speech recognition behavior and processing depend on the browser provider and may not be available in every browser.
+Set GROQ_API_KEY before startup. Use a free plan key from https://console.groq.com/keys in Backend/LearningService/.env and restart the service. Free plan limits apply. Browser speech services may process audio online. See [deployment instructions](DEPLOY.md) for remote SQL and hosting.
 
 The main frontend routes are:
 

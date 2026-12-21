@@ -1,0 +1,46 @@
+x-db: &db
+  NODE_ENV: production
+  DB_SERVER: ${DB_SERVER:?required}
+  DB_NAME: ${DB_NAME:-TheLexicon}
+  DB_PORT: ${DB_PORT:-1433}
+  DB_USER: ${DB_USER:?required}
+  DB_PASSWORD: ${DB_PASSWORD:?required}
+  FRONTEND_URL: https://${DOMAIN:?required}
+  CORS_ORIGINS: https://${DOMAIN:?required}
+x-api: &api
+  build: {context: ., target: api}
+  image: lexicon-api:local
+  restart: unless-stopped
+  environment: *db
+services:
+  auth:
+    <<: *api
+    command: ["node", "Backend/AuthService/src/server.js"]
+  library:
+    <<: *api
+    command: ["node", "Backend/LibraryService/src/server.js"]
+  network:
+    <<: *api
+    command: ["node", "Backend/NetworkService/src/server.js"]
+  chat:
+    <<: *api
+    command: ["node", "Backend/ChatService/src/server.js"]
+  learning:
+    <<: *api
+    command: ["node", "Backend/LearningService/src/server.js"]
+    environment:
+      <<: *db
+      GROQ_API_KEY: ${GROQ_API_KEY:?required}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+  publishing:
+    <<: *api
+    command: ["node", "Backend/PublishingService/src/server.js"]
+  web:
+    build: {context: ., target: web}
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes: ["certs:/data"]
+volumes:
+  certs:

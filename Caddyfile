@@ -1,0 +1,29 @@
+{$DOMAIN} {
+  encode gzip
+  handle /api/auth* {
+    reverse_proxy auth:5000
+  }
+  handle /api/libraries* {
+    reverse_proxy library:5001
+  }
+  handle /api/network* {
+    reverse_proxy network:5002
+  }
+  handle /api/chat* {
+    reverse_proxy chat:5003
+  }
+  handle /api/learning* {
+    reverse_proxy learning:5004
+  }
+  handle /api/publishing* {
+    reverse_proxy publishing:5005
+  }
+  handle /socket.io/* {
+    reverse_proxy chat:5003
+  }
+  handle {
+    root * /srv
+    try_files {path} /index.html
+    file_server
+  }
+}

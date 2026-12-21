@@ -1,5 +1,6 @@
-import sql from "mssql/msnodesqlv8.js";
 import { createDatabaseConfig } from "../../databaseConfig.js";
 
-export const pool = new sql.ConnectionPool(createDatabaseConfig());
+const config = createDatabaseConfig();
+const { default: sql } = config.user ? await import("mssql") : await import("mssql/msnodesqlv8.js");
+export const pool = new sql.ConnectionPool(config);
 export { sql };

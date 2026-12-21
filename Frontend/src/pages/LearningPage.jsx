@@ -74,9 +74,9 @@ export default function LearningPage({ token }) {
   return (
     <section className="feature-page">
       <header className="feature-heading">
-        <p className="eyebrow">A LITTLE PRACTICE, OFTEN</p>
-        <h1>Your learning garden</h1>
-        <p>Turn words and phrases from your libraries into a steady review habit.</p>
+        <p className="eyebrow">DAILY REVIEW</p>
+        <h1>Flashcards</h1>
+        <p>Recall the answer, then rate how easily it came to mind.</p>
       </header>
 
       {error && <div className="feature-alert" role="alert">{error}</div>}
@@ -87,6 +87,31 @@ export default function LearningPage({ token }) {
             <article><span>Reviewed today</span><strong>{dashboard?.reviewedToday ?? 0} / {dashboard?.dailyTarget ?? 10}</strong></article>
             <article><span>Current streak</span><strong>{dashboard?.streak ?? 0} days</strong></article>
           </div>
+
+          <section className="feature-card review-section">
+            <div className="feature-section-heading">
+              <div><p className="eyebrow">SPACED REPETITION</p><h2>Ready to review</h2></div>
+              <span>{cards.length} due</span>
+            </div>
+            {cards.length === 0 ? <p className="feature-muted">All caught up. New cards will appear here when they’re due.</p> : (
+              <div className="review-card">
+                <span className="review-card-type">{selectedCard?.entryType?.toLowerCase() ?? cards[0].entryType.toLowerCase()}</span>
+                <h3>{selectedCard?.prompt ?? cards[0].prompt}</h3>
+                {revealedId === (selectedCard?.id ?? cards[0].id) ? (
+                  <>
+                    <p className="review-answer">{selectedCard?.answer ?? cards[0].answer}</p>
+                    <div className="review-grades">
+                      {GRADES.map(([grade, label]) => (
+                        <button className="feature-button secondary" key={grade} disabled={busy} onClick={() => runAction(() => learningApi.review(token, selectedCard.id, grade))}>{label}</button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <button className="feature-button" onClick={() => setRevealedId(cards[0].id)}>Show answer</button>
+                )}
+              </div>
+            )}
+          </section>
 
           <div className="feature-grid">
             <section className="feature-card">
@@ -114,30 +139,7 @@ export default function LearningPage({ token }) {
             </section>
           </div>
 
-          <section className="feature-card review-section">
-            <div className="feature-section-heading">
-              <div><p className="eyebrow">SPACED REPETITION</p><h2>Ready to review</h2></div>
-              <span>{cards.length} due</span>
-            </div>
-            {cards.length === 0 ? <p className="feature-muted">All caught up. New cards will appear here when they’re due.</p> : (
-              <div className="review-card">
-                <span className="review-card-type">{selectedCard?.entryType?.toLowerCase() ?? cards[0].entryType.toLowerCase()}</span>
-                <h3>{selectedCard?.prompt ?? cards[0].prompt}</h3>
-                {revealedId === (selectedCard?.id ?? cards[0].id) ? (
-                  <>
-                    <p className="review-answer">{selectedCard?.answer ?? cards[0].answer}</p>
-                    <div className="review-grades">
-                      {GRADES.map(([grade, label]) => (
-                        <button className="feature-button secondary" key={grade} disabled={busy} onClick={() => runAction(() => learningApi.review(token, selectedCard.id, grade))}>{label}</button>
-                      ))}
-                    </div>
-                  </>
-                ) : (
-                  <button className="feature-button" onClick={() => setRevealedId(cards[0].id)}>Show answer</button>
-                )}
-              </div>
-            )}
-          </section>
+
         </>
       )}
     </section>

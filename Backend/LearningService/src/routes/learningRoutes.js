@@ -1,3 +1,4 @@
+import { coach } from "../services/coach.js";
 import { Router } from "express";
 import { HttpError } from "../utils/httpError.js";
 
@@ -6,6 +7,9 @@ export function createLearningRoutes(authentication, learningService) {
   router.use(async (request, _response, next) => {
     request.userId = (await authentication.getUserForRequest(request)).id;
     next();
+  });
+  router.post("/coach", async (request, response) => {
+    response.json(await coach(request.userId, request.body));
   });
   router.get("/dashboard", async (request, response) => {
     response.json({ dashboard: await learningService.dashboard(request.userId) });

@@ -3,7 +3,6 @@ import { ArrowRight, Eye, EyeOff, Feather, LockKeyhole, Settings2 } from "lucide
 import { Link } from "react-router-dom";
 import { libraryApi } from "../api.js";
 import { MODEL_PAGES } from "../catalog.js";
-import { PageTitle } from "./WorkspaceComponents.jsx";
 import LibraryAccessPanel from "../components/LibraryAccessPanel.jsx";
 
 export default function LibraryHomePage({
@@ -64,16 +63,12 @@ export default function LibraryHomePage({
           <h1>{library.name}</h1>
           <p>A home for ideas, language, reading, and research.</p>
         </div>
-        <div className="banner-art" aria-hidden="true">
-          <div className="banner-sun" />
-          <div className="banner-book book-back" />
-          <div className="banner-book book-front"><span>WORDS<br />TO KEEP</span><Feather size={16} /></div>
-        </div>
+
       </section>
-      <PageTitle eyebrow="CHOOSE A MODEL" title="Where will you begin?" description="Each model has its own page, tools, and collection." />
+      <h2 className="collection-heading">Collections</h2>
       {error && <div className="page-alert" role="alert">{error}</div>}
       {loadingModels ? (
-        <div className="page-loading">Loading model visibility…</div>
+        <div className="page-loading">Loading collections…</div>
       ) : (
         <div className="model-card-grid">
           {MODEL_PAGES.map((model) => {
@@ -85,7 +80,7 @@ export default function LibraryHomePage({
                   <span className="model-card-icon"><Icon size={22} /></span>
                   <strong>{model.label}</strong>
                   <span className="model-card-description">{model.description}</span>
-                  <span className="model-card-link">Explore model <ArrowRight size={14} /></span>
+                  <span className="model-card-link">Open collection <ArrowRight size={14} /></span>
                 </Link>
                 <button
                   className="visibility-control"
@@ -93,7 +88,7 @@ export default function LibraryHomePage({
                   onClick={() => toggleModelVisibility(model.id, visibility?.isPublic)}
                 >
                   {visibility?.isPublic ? <Eye size={14} /> : <EyeOff size={14} />}
-                  {visibility?.isPublic ? "Public model" : "Private model"}
+                  {visibility?.isPublic ? "Public" : "Private"}
                   <span>{visibility?.isPublic ? "Change to private" : "Make public"}</span>
                 </button>
               </div>
@@ -104,8 +99,8 @@ export default function LibraryHomePage({
       <div className="visibility-note">
         <LockKeyhole size={16} />
         <span>{library.isPublic
-          ? "This library is public. Signed-in readers can see only the models marked public, and only if your profile is public."
-          : "To appear in discovery, make this library public, mark at least one model public, and make your profile public."}</span>
+          ? "This library is public. Signed-in readers can see only the collections marked public, and only if your profile is public."
+          : "To appear in discovery, make this library public, mark at least one collection public, and make your profile public."}</span>
       </div>
       <div className="home-page-actions">
         <button className="button button-outline" disabled={saving !== ""} onClick={toggleLibraryVisibility}>

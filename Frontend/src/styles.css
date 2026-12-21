@@ -1418,3 +1418,20 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .practice-transcript { min-height: 220px; padding: 10px; }
   .practice-composer-actions { flex-wrap: wrap; }
 }
+
+.studio-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 8px;
+}
+.studio-tabs button { justify-content: center; min-height: 46px; }
+.practice-page summary { cursor: pointer; font-weight: 600; }
+.practice-page details[open] summary { margin-bottom: 14px; }
+.practice-transcript[hidden] { display: none; }
+.practice-page .practice-transcript { min-height: 0; align-content: start; }
+.practice-page .practice-chat-card > button { white-space: normal; height: auto; }
+.practice-page .practice-message p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sidebar a:focus-visible, .feature-page button:focus-visible {
+  outline: 3px solid #b78d49;
+  outline-offset: 3px;
+}

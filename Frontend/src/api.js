@@ -514,6 +514,9 @@ export const communityApi = {
 };
 
 export const learningApi = {
+  coach: (token, body) => request(learningBase, "/api/learning/coach", {
+    method: "POST", token, ...jsonBody(body),
+  }),
   dashboard: (token) => request(learningBase, "/api/learning/dashboard", { token }),
   listCards: (token, dueOnly = false) => request(
     learningBase,

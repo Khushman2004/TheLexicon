@@ -329,7 +329,7 @@ function AppSession() {
       <aside className={`sidebar ${mobileNavOpen ? "sidebar-open" : ""}`}>
         <div className="sidebar-brand">
           <div className="brand-mark"><Feather size={19} /></div>
-          <div><span>the lexicon</span><small>A HOME FOR IDEAS</small></div>
+          <div><span>Lexicon</span></div>
           <button
             className="icon-button sidebar-collapse-button"
             onClick={toggleSidebarCollapsed}
@@ -342,37 +342,36 @@ function AppSession() {
         </div>
 
         <div className="sidebar-section sidebar-nav-section">
-          <span className="sidebar-label">ARCHIVES</span>
+          <span className="sidebar-label">WORKSPACE</span>
           <nav className="social-nav" aria-label="Archives">
-            <Link className={`category-nav-item ${location.pathname.startsWith("/libraries") ? "selected" : ""}`} to="/libraries" onClick={() => setMobileNavOpen(false)}><Archive size={16} /><span>My libraries</span></Link>
+            <Link className={`category-nav-item ${location.pathname.startsWith("/libraries") ? "selected" : ""}`} to="/libraries" onClick={() => setMobileNavOpen(false)}><Archive size={16} /><span>Home</span></Link>
             <Link className={`category-nav-item ${location.pathname.startsWith("/discover") ? "selected" : ""}`} to="/discover" onClick={() => setMobileNavOpen(false)}><Compass size={16} /><span>Discover libraries</span></Link>
-            <Link className={`category-nav-item ${location.pathname === "/saved" ? "selected" : ""}`} to="/saved" onClick={() => setMobileNavOpen(false)}><Bookmark size={16} /><span>Saved shelves</span></Link>
+            <Link className={`category-nav-item ${location.pathname === "/saved" ? "selected" : ""}`} to="/saved" onClick={() => setMobileNavOpen(false)}><Bookmark size={16} /><span>Saved</span></Link>
           </nav>
         </div>
 
         <div className="sidebar-section sidebar-nav-section">
-          <span className="sidebar-label">SOCIAL</span>
+          <span className="sidebar-label">LEARN</span>
+          <nav className="social-nav" aria-label="AI practice">
+            <Link className={`category-nav-item ${location.pathname.startsWith("/learning") ? "selected" : ""}`} to="/learning" onClick={() => setMobileNavOpen(false)}><Brain size={16} /><span>Flashcards</span></Link>
+            <Link className={`category-nav-item ${location.pathname.startsWith("/practice") ? "selected" : ""}`} to="/practice" onClick={() => setMobileNavOpen(false)}><Sparkles size={16} /><span>Practice</span></Link>
+          </nav>
+        </div>
+
+        <div className="sidebar-section sidebar-nav-section">
+          <span className="sidebar-label">COMMUNITY</span>
           <nav className="social-nav" aria-label="Social">
-            <Link className={`category-nav-item ${location.pathname === "/network" || location.pathname.startsWith("/profiles/") || location.pathname.startsWith("/connections/") ? "selected" : ""}`} to="/network" onClick={() => setMobileNavOpen(false)}><Users size={16} /><span>People & follows</span></Link>
+            <Link className={`category-nav-item ${location.pathname === "/network" || location.pathname.startsWith("/profiles/") || location.pathname.startsWith("/connections/") ? "selected" : ""}`} to="/network" onClick={() => setMobileNavOpen(false)}><Users size={16} /><span>People</span></Link>
             <Link className={`category-nav-item ${location.pathname.startsWith("/community") ? "selected" : ""}`} to="/community" onClick={() => setMobileNavOpen(false)}><Users size={16} /><span>Communities</span></Link>
             <Link className={`category-nav-item ${location.pathname.startsWith("/messages") ? "selected" : ""}`} to="/messages" onClick={() => setMobileNavOpen(false)}><MessageCircle size={16} /><span>Messages</span></Link>
-            <Link className={`category-nav-item ${location.pathname.startsWith("/publish") ? "selected" : ""}`} to="/publish" onClick={() => setMobileNavOpen(false)}><PenLine size={16} /><span>Blog & publishing</span></Link>
+            <Link className={`category-nav-item ${location.pathname.startsWith("/publish") ? "selected" : ""}`} to="/publish" onClick={() => setMobileNavOpen(false)}><PenLine size={16} /><span>Publishing</span></Link>
             <Link className={`category-nav-item ${location.pathname.startsWith("/profile") ? "selected" : ""}`} to="/profile" onClick={() => setMobileNavOpen(false)}><UserRound size={16} /><span>Your profile</span></Link>
-            <Link className={`category-nav-item ${location.pathname.startsWith("/notifications") ? "selected" : ""}`} to="/notifications" onClick={() => setMobileNavOpen(false)}><Bell size={16} /><span>Notifications</span>{unreadNotifications > 0 && <span className="sidebar-notification-count">{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}</Link>
-          </nav>
-        </div>
-
-        <div className="sidebar-section sidebar-nav-section">
-          <span className="sidebar-label">AI PRACTICE</span>
-          <nav className="social-nav" aria-label="AI practice">
-            <Link className={`category-nav-item ${location.pathname.startsWith("/learning") ? "selected" : ""}`} to="/learning" onClick={() => setMobileNavOpen(false)}><Brain size={16} /><span>Quiz & review</span></Link>
-            <Link className={`category-nav-item ${location.pathname.startsWith("/practice") ? "selected" : ""}`} to="/practice" onClick={() => setMobileNavOpen(false)}><Sparkles size={16} /><span>Conversation coach</span></Link>
           </nav>
         </div>
 
         {activeLibrary && (
           <div className="sidebar-section model-sidebar-section">
-            <span className="sidebar-label">YOUR FIVE MODELS</span>
+            <span className="sidebar-label">LIBRARY SECTIONS</span>
             <nav className="category-nav" aria-label="Library models">
               {MODEL_PAGES.map((model) => {
                 const Icon = model.icon;
@@ -393,15 +392,9 @@ function AppSession() {
           </div>
         )}
 
-        <div className="sidebar-quote">
-          <span className="quote-mark">“</span>
-          <p>Find the words, and the world opens.</p>
-          <span className="quote-attribution">A NOTE TO YOURSELF</span>
-        </div>
-
         <div className="sidebar-user">
           <div className="avatar">{(firstName[0] ?? "L").toUpperCase()}</div>
-          <div className="user-copy"><strong>{firstName}</strong><span>Curious by nature</span></div>
+          <div className="user-copy"><strong>{firstName}</strong></div>
           <button className="sign-out-button" onClick={handleLogout}><LogOut size={15} /> Sign out</button>
         </div>
       </aside>
@@ -419,7 +412,7 @@ function AppSession() {
             </button>
             <button className="icon-button mobile-menu" onClick={() => setMobileNavOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
             <div className="breadcrumb">
-              <Link to="/libraries">MY SPACE</Link><ChevronRight size={13} />
+              <Link to="/libraries">Home</Link><ChevronRight size={13} />
               <strong>{currentSectionLabel}</strong>
             </div>
           </div>
@@ -484,15 +477,7 @@ function AppSession() {
               )}
             </div>
 
-            <Link
-              className={`topbar-nav-item ${location.pathname === "/saved" ? "selected" : ""}`}
-              to="/saved"
-              aria-label="Saved shelves"
-              title="Saved shelves"
-            >
-              <Bookmark size={15} />
-              <span className="topbar-nav-label">Saved shelves</span>
-            </Link>
+
 
             <Link
               className={`topbar-nav-item topbar-notification-item ${location.pathname.startsWith("/notifications") ? "selected" : ""}`}
@@ -511,10 +496,7 @@ function AppSession() {
           </nav>
 
           <div className="topbar-right">
-            <span className="date-display">{new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(new Date())}</span>
-            <span className="topbar-divider" />
-            <div className="topbar-avatar">{(firstName[0] ?? "L").toUpperCase()}</div>
-            <button className="topbar-sign-out" onClick={handleLogout}><LogOut size={15} /> Sign out</button>
+            <Link className="topbar-avatar" to="/profile" aria-label="Your profile">{(firstName[0] ?? "L").toUpperCase()}</Link>
           </div>
         </header>
 
@@ -526,7 +508,7 @@ function AppSession() {
         )}
 
         <Routes>
-          <Route path="/libraries" element={<LibrariesPage libraries={libraries} loading={loadingLibraries} onCreate={() => setDialog({ type: "library" })} />} />
+          <Route path="/libraries" element={<LibrariesPage token={token} firstName={firstName} libraries={libraries} loading={loadingLibraries} onCreate={() => setDialog({ type: "library" })} />} />
           <Route path="/welcome" element={<WelcomePage onComplete={handleCompleteOnboarding} busy={onboardingBusy} error={pageError} />} />
           <Route path="/community" element={<CommunityPage token={token} currentUser={user} />} />
           <Route path="/community/:communityId" element={<CommunityPage token={token} currentUser={user} />} />
