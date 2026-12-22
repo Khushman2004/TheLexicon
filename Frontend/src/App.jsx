@@ -268,14 +268,28 @@ function AppSession() {
     return model;
   }
 
-  async function handleSaveEntry(entryCategory, body) {
+  async function handleSaveEntry(entryCategory, body, noteTemplateBlocks) {
     if (!activeLibrary) throw new Error("Choose a library before saving an entry.");
     if (dialog?.entry) {
       await libraryApi.updateEntry(token, activeLibrary.id, entryCategory, dialog.entry.id, body);
       setToast("Your changes have been saved.");
     } else {
-      await libraryApi.createEntry(token, activeLibrary.id, entryCategory, body);
-      setToast(`${entryCategory.replace("-", " ")} added.`);
+      const { entry } = await libraryApi.createEntry(token, activeLibrary.id, entryCategory, body);
+      if (noteTemplateBlocks?.length) {
+        const blocks = [
+          ...(body.content ? [{ type: "PARAGRAPH", content: body.content }] : []),
+          ...noteTemplateBlocks,
+        ];
+        try {
+          await libraryApi.saveStructuredNotes(token, activeLibrary.id, entry.id, blocks);
+        } catch (notesError) {
+          setToast(`${entryCategory.replace("-", " ")} added, but its starter notes could not be saved: ${notesError.message}`);
+          setDialog(null);
+          setRefreshKey((current) => current + 1);
+          return;
+        }
+      }
+      setToast(`${entryCategory.replace("-", " ")} added${noteTemplateBlocks?.length ? " with starter notes" : ""}.`);
     }
     setDialog(null);
     setRefreshKey((current) => current + 1);
@@ -546,7 +560,7 @@ function AppSession() {
                 token={token}
                 library={activeLibrary}
                 refreshKey={refreshKey}
-                onAdd={(category, allowedCategories) => setDialog({ type: "entry", category, allowedCategories })}
+                onAdd={(category, allowedCategories, modelId) => setDialog({ type: "entry", category, allowedCategories, modelId })}
                 onEdit={(entry) => setDialog({ type: "entry", category: entry.category, entry })}
                 onDelete={handleDeleteEntry}
               />
@@ -559,7 +573,13 @@ function AppSession() {
                 token={token}
                 library={activeLibrary}
                 refreshKey={refreshKey}
-                onAdd={(category, parentEntry, allowedCategories) => setDialog({ type: "entry", category, parentEntry, allowedCategories })}
+                onAdd={(category, parentEntry, allowedCategories) => setDialog({
+                  type: "entry",
+                  category,
+                  parentEntry,
+                  allowedCategories,
+                  modelId: "reading-spaces",
+                })}
                 onEdit={(entry) => setDialog({ type: "entry", category: entry.category, entry })}
                 onDelete={handleDeleteEntry}
               />
@@ -590,6 +610,9 @@ function AppSession() {
           initialEntry={dialog.entry}
           parentEntry={dialog.parentEntry ?? null}
           allowedCategories={dialog.allowedCategories}
+          token={token}
+          collectionModel={dialog.modelId}
+          enableNoteTemplates
           onClose={() => setDialog(null)}
           onSave={handleSaveEntry}
         />

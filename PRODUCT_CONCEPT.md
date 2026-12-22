@@ -62,7 +62,7 @@ Users create multiple libraries, organize different kinds of entries, and search
 
 Books, papers, and articles are treated as reading spaces rather than just titles in a list. A reader can track status and percentage complete, add a rating or review, and capture words, phrases, and theories in sections belonging to that reading item.
 
-Notes support ordered blocks such as headings, paragraphs, bullets, checklists, quotes, and callouts. Users can save reusable note templates; saving notes also records a revision snapshot.
+Notes support ordered blocks such as headings, paragraphs, bullets, checklists, quotes, and callouts. Each library collection has a useful starter note template that can be chosen while adding an entry; users can also save and reuse their own note templates. Saving notes records a revision snapshot.
 
 ### AI practice and learning
 
@@ -117,6 +117,7 @@ The existing application provides the core library, reading, block-note, learnin
 - External book metadata lookup and import.
 - Email verification, password recovery, and email/newsletter delivery.
 - Note attachments, backlinks, and restoring an older revision.
+- A public template marketplace; templates are currently built-in or private to the user who created them.
 - More complete onboarding and discovery guidance.
 - Higher-quality voice recognition that is private, offline, and consistent across browsers.
 - Larger local AI models or richer coaching workflows for devices with more compute and memory.

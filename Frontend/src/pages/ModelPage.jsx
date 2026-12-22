@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search, Settings2 } from "lucide-react";
+import { BookOpen, Plus, Search, Settings2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { libraryApi } from "../api.js";
 import { ENTRY_TYPES, MODEL_PAGES, categoryForEntry, entryTypeForCategory } from "../catalog.js";
+import { COLLECTION_TEMPLATES } from "../templates/collectionTemplates.js";
 import { EmptyPage, PageLoading, PageTitle, WorkspaceEntryCard } from "./WorkspaceComponents.jsx";
 
 export default function ModelPage({ token, library, refreshKey, onAdd, onEdit, onDelete }) {
@@ -17,6 +18,9 @@ export default function ModelPage({ token, library, refreshKey, onAdd, onEdit, o
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [sortNewest, setSortNewest] = useState(false);
+  const [installingTemplates, setInstallingTemplates] = useState(false);
+  const [templateError, setTemplateError] = useState("");
+  const [templateMessage, setTemplateMessage] = useState("");
 
   useEffect(() => {
     if (!model || (!isReadingOverview && !selectedType)) return undefined;
@@ -51,6 +55,31 @@ export default function ModelPage({ token, library, refreshKey, onAdd, onEdit, o
     ? model.types
     : selectedType ? [selectedType.id] : [model.types[0]];
   const defaultCategory = selectedType?.id ?? model.types[0];
+  const collectionTemplates = COLLECTION_TEMPLATES[model.id] ?? [];
+
+  async function installCollectionTemplates() {
+    setInstallingTemplates(true);
+    setTemplateError("");
+    setTemplateMessage("");
+    try {
+      const currentTemplates = await libraryApi.listEntryTemplates(token);
+      const existingNames = new Set(currentTemplates.map((template) => template.name));
+      let added = 0;
+      for (const template of collectionTemplates) {
+        if (existingNames.has(template.name)) continue;
+        await libraryApi.createEntryTemplate(token, template.name, template.blocks);
+        existingNames.add(template.name);
+        added += 1;
+      }
+      setTemplateMessage(added
+        ? `${added} starter ${added === 1 ? "template is" : "templates are"} ready to use when adding entries.`
+        : "These starter templates are already in your template list.");
+    } catch (requestError) {
+      setTemplateError(requestError.message);
+    } finally {
+      setInstallingTemplates(false);
+    }
+  }
 
   function openEntry(entry) {
     if (modelId === "reading-spaces" && ["BOOK", "PAPER", "ARTICLE"].includes(entry.entryType)) {
@@ -79,11 +108,21 @@ export default function ModelPage({ token, library, refreshKey, onAdd, onEdit, o
             );
           })}
         </nav>
-        <button className="button button-primary" onClick={() => onAdd(defaultCategory, allowedCategories)}>
+        <button className="button button-primary" onClick={() => onAdd(defaultCategory, allowedCategories, model.id)}>
           <Plus size={16} /> Add {isReadingOverview ? "reading space" : selectedType?.label.toLowerCase() ?? "entry"}
         </button>
+        {collectionTemplates.length > 0 && (
+          <button className="button button-outline" disabled={installingTemplates} onClick={installCollectionTemplates}>
+            <BookOpen size={15} /> {installingTemplates ? "Adding templates…" : "Add starter templates"}
+          </button>
+        )}
       </div>
 
+      {templateError && <div className="page-alert" role="alert">{templateError}</div>}
+      {templateMessage && <div className="page-success" role="status">{templateMessage}</div>}
+      {collectionTemplates.length > 0 && (
+        <p className="collection-template-help">Starter templates add reusable note structures for this collection. They’ll be available when you add entries.</p>
+      )}
       <div className="page-list-tools">
         <label className="search-field">
           <Search size={16} />
