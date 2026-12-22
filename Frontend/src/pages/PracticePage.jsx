@@ -23,7 +23,7 @@ import {
   shuffleQuizEntries,
 } from "../ai/libraryQuiz.js";
 import { useMistakeContext } from "../ai/MistakeContext.jsx";
-import { learningApi, libraryApi } from "../api.js";
+import { learningApi, libraryApi, networkApi } from "../api.js";
 import { MistakeAwareTextarea } from "../components/MistakeAwareField.jsx";
 
 const MODES = [
@@ -90,7 +90,8 @@ export default function PracticePage({ token, userId }) {
   const messagesEndRef = useRef(null);
   const daily = guided && mode === plan.goal;
   const drill = mode === "quiz" || mode === "vocabulary";
-  const selectedLibraryName = libraries.find((library) => String(library.id) === libraryId)?.name ?? "";
+  const selectedLibrary = libraries.find((library) => String(library.id) === libraryId);
+  const selectedLibraryName = selectedLibrary?.name ?? "";
   const modeHelp = MODE_HELP[mode] ?? MODE_HELP.vocabulary;
   const quizEntries = getQuizEntries(knowledge);
   const speechAvailable = Boolean(getSpeechRecognition());
@@ -98,11 +99,22 @@ export default function PracticePage({ token, userId }) {
 
   useEffect(() => {
     let active = true;
-    libraryApi.list(token)
-      .then(({ libraries: userLibraries }) => {
+    Promise.all([
+      libraryApi.list(token),
+      networkApi.savedLibraries(token),
+      networkApi.sharedLibraries(token),
+    ])
+      .then(([{ libraries: userLibraries }, savedLibraries, sharedLibraries]) => {
         if (!active) return;
-        setLibraries(userLibraries);
-        setLibraryId(String(userLibraries[0]?.id ?? ""));
+        const availableLibraries = [
+          ...userLibraries.map((library) => ({ ...library, accessType: "owned" })),
+          ...savedLibraries.map((library) => ({ ...library, accessType: "saved" })),
+          ...sharedLibraries.map((library) => ({ ...library, accessType: "shared" })),
+        ].filter((library, index, list) => (
+          list.findIndex((candidate) => String(candidate.id) === String(library.id)) === index
+        ));
+        setLibraries(availableLibraries);
+        setLibraryId(String(availableLibraries[0]?.id ?? ""));
       })
       .catch((requestError) => active && setError(requestError.message))
       .finally(() => active && setLoadingLibraries(false));
@@ -124,11 +136,15 @@ export default function PracticePage({ token, userId }) {
     setError("");
     setNotice("");
     try {
-      const entries = await loadLibraryKnowledge(token, Number(libraryId));
+      const entries = await loadLibraryKnowledge(
+        token,
+        Number(libraryId),
+        selectedLibrary?.accessType !== "owned",
+      );
       setKnowledge(entries);
       setQuizSession(null);
       setVocabularySession(null);
-      setLibraryContext(entries, libraries.find((library) => String(library.id) === libraryId)?.name ?? "");
+      setLibraryContext(entries, selectedLibraryName);
       setNotice(entries.length
         ? `Loaded ${entries.length} entries from this library. `
         : "This library is empty. Add words or reading notes to personalize practice.");
@@ -417,7 +433,7 @@ export default function PracticePage({ token, userId }) {
       {!guided && <details className="feature-card" key={mode} open={drill}>
         <summary>{knowledge.length ? selectedLibraryName : drill ? "Choose your library" : "Add library notes (optional)"}</summary>
           <div className="practice-library-picker">
-            <label htmlFor="practice-library">Your library</label>
+            <label htmlFor="practice-library">Your shelves</label>
             <div className="feature-inline-form">
               <select id="practice-library" value={libraryId} onChange={(event) => {
                 setLibraryId(event.target.value);
@@ -428,8 +444,12 @@ export default function PracticePage({ token, userId }) {
                 setLibraryContext([], "");
               }} disabled={busy || loadingLibraries || loadingKnowledge || !libraries.length}>
                 {libraries.length
-                  ? libraries.map((library) => <option value={library.id} key={library.id}>{library.name}</option>)
-                  : <option value="">No libraries found</option>}
+                  ? libraries.map((library) => (
+                    <option value={library.id} key={library.id}>
+                      {library.name}{library.accessType === "saved" ? " · Saved shelf" : library.accessType === "shared" ? " · Shared with you" : ""}
+                    </option>
+                  ))
+                  : <option value="">No shelves found</option>}
               </select>
               <button className="feature-button secondary" type="button" onClick={handleLoadLibrary} disabled={busy || !libraryId || loadingKnowledge}>
                 <BookOpen size={15} /> {loadingKnowledge ? "Loading…" : knowledge.length ? "Reload context" : "Load context"}

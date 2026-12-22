@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { LockKeyhole } from "lucide-react";
 import { publishingApi } from "../api.js";
 import { MistakeAwareInput, MistakeAwareTextarea } from "../components/MistakeAwareField.jsx";
 
@@ -24,6 +25,11 @@ export default function PublishingPage({ token }) {
   const [reportReason, setReportReason] = useState("SPAM");
   const [reportDetails, setReportDetails] = useState("");
   const [moderationStatus, setModerationStatus] = useState("OPEN");
+  const stripeApiConfigured = creator?.stripeApiConfigured === true;
+  const stripePaymentsConfigured = creator?.stripePaymentsConfigured === true;
+  const stripeLockMessage = !stripeApiConfigured
+    ? "Paid subscriptions are locked until Stripe is configured."
+    : "Paid subscriptions are locked until the Stripe webhook is configured.";
 
   const refresh = useCallback(async () => {
     const [feedResult, postsResult, creatorResult, subscriptionsResult, creatorsResult] = await Promise.all([
@@ -155,9 +161,12 @@ export default function PublishingPage({ token }) {
                 </div>
                 {visibility === "SUBSCRIBERS" && (
                   <label className="feature-check">
-                    <input type="checkbox" checked={isPaid} onChange={(event) => setIsPaid(event.target.checked)} />
-                    Paid subscriber-only post
+                    <input type="checkbox" checked={isPaid} disabled={!stripePaymentsConfigured} onChange={(event) => setIsPaid(event.target.checked)} />
+                    Paid subscriber-only post {!stripePaymentsConfigured && <LockKeyhole size={13} aria-label="Locked" />}
                   </label>
+                )}
+                {visibility === "SUBSCRIBERS" && !stripePaymentsConfigured && (
+                  <p className="stripe-lock-notice" role="status"><LockKeyhole size={14} /> {stripeLockMessage}</p>
                 )}
                 <div className="feature-form-row">
                   <label htmlFor="post-status">Save as</label>
@@ -165,7 +174,7 @@ export default function PublishingPage({ token }) {
                     <option value="PUBLISHED">Publish now</option>
                     <option value="DRAFT">Draft</option>
                   </select>
-                  <button className="feature-button" disabled={busy}>Save post</button>
+                  <button className="feature-button" disabled={busy || (isPaid && !stripePaymentsConfigured)}>Save post</button>
                 </div>
               </form>
             </section>
@@ -183,10 +192,10 @@ export default function PublishingPage({ token }) {
                     {post.paywalled ? (
                       <div className="paywall-note">
                         <p>Subscribe to {post.authorName || post.authorUsername} to read this post.</p>
-                        <button className="feature-button" disabled={busy} onClick={() => runAction(
+                        <button className="feature-button" disabled={busy || !stripePaymentsConfigured} onClick={() => runAction(
                           () => publishingApi.subscribe(token, post.authorId),
                           "Subscription active.",
-                        )}>Subscribe</button>
+                        )}>{stripePaymentsConfigured ? "Subscribe" : <><LockKeyhole size={14} /> Locked</>}</button>
                       </div>
                     ) : <p className="publication-body">{post.body}</p>}
                     {!post.paywalled && (
@@ -217,15 +226,16 @@ export default function PublishingPage({ token }) {
             <section className="feature-card">
               <h2>Creator subscriptions</h2>
               <p className="feature-muted">Connect Stripe to accept paid monthly subscriptions. Stripe handles checkout and payouts.</p>
-              <button className="feature-button secondary" disabled={busy} onClick={() => runAction(
+              {!stripePaymentsConfigured && <p className="stripe-lock-notice" role="status"><LockKeyhole size={14} /> {stripeLockMessage}</p>}
+              <button className="feature-button secondary" disabled={busy || !stripeApiConfigured} onClick={() => runAction(
                 () => publishingApi.connectCreator(token),
                 "Continue Stripe onboarding in the opened page.",
-              )}>{creator?.stripeAccountId ? "Continue Stripe setup" : "Connect Stripe"}</button>
+              )}>{stripeApiConfigured ? (creator?.stripeAccountId ? "Continue Stripe setup" : "Connect Stripe") : <><LockKeyhole size={14} /> Stripe unavailable</>}</button>
               {creator?.stripeAccountId && (
                 <form className="plan-form" onSubmit={savePlan}>
                   <label htmlFor="creator-price">Monthly price (USD)</label>
-                  <input id="creator-price" type="number" min="1" max="1000" step="0.01" required value={price} onChange={(event) => setPrice(event.target.value)} />
-                  <button className="feature-button" disabled={busy}>Save subscription price</button>
+                  <input id="creator-price" type="number" min="1" max="1000" step="0.01" required disabled={!stripePaymentsConfigured} value={price} onChange={(event) => setPrice(event.target.value)} />
+                  <button className="feature-button" disabled={busy || !stripePaymentsConfigured}>{!stripePaymentsConfigured && <LockKeyhole size={14} />} Save subscription price</button>
                 </form>
               )}
             </section>
@@ -242,10 +252,10 @@ export default function PublishingPage({ token }) {
                   </div>
                   {item.subscriptionStatus === "ACTIVE"
                     ? <span className="subscribed-label">Subscribed</span>
-                    : <button className="feature-button secondary" disabled={busy} onClick={() => runAction(
+                    : <button className="feature-button secondary" disabled={busy || !stripePaymentsConfigured} onClick={() => runAction(
                       () => publishingApi.subscribe(token, item.id),
                       "Continue to secure checkout.",
-                    )}>Subscribe</button>}
+                    )}>{stripePaymentsConfigured ? "Subscribe" : <><LockKeyhole size={14} /> Locked</>}</button>}
                 </article>
               )) : <p className="feature-muted">No creators have set up paid subscriptions yet.</p>}
             </section>
@@ -273,10 +283,10 @@ export default function PublishingPage({ token }) {
                   <article className="draft-entry" key={item.id}>
                     <span>{item.creatorName || item.creatorUsername} · {item.cancelAtPeriodEnd ? "cancels at period end" : item.status.toLowerCase()}</span>
                     {item.status === "ACTIVE" && !item.cancelAtPeriodEnd && (
-                      <button className="report-link" type="button" disabled={busy} onClick={() => runAction(
+                      <button className="report-link" type="button" disabled={busy || !stripeApiConfigured} onClick={() => runAction(
                         () => publishingApi.cancelSubscription(token, item.creatorId),
                         "Subscription will end after the current billing period.",
-                      )}>Cancel</button>
+                      )}>{!stripeApiConfigured && <LockKeyhole size={12} />} Cancel</button>
                     )}
                   </article>
                 ))

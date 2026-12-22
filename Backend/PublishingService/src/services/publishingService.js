@@ -167,7 +167,11 @@ export class PublishingService {
   async getCreator(userId) {
     const creator = await this.repository.getCreator(readId(userId, "creatorId"));
     if (!creator) throw new HttpError(404, "Creator not found.");
-    return creator;
+    return {
+      ...creator,
+      stripeApiConfigured: Boolean(this.stripe),
+      stripePaymentsConfigured: Boolean(this.stripe && process.env.STRIPE_WEBHOOK_SECRET),
+    };
   }
 
   async cancelSubscription(subscriberId, creatorIdValue) {

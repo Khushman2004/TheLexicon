@@ -73,6 +73,7 @@
 .publication-body { margin: 0; color: #586860; font-size: 13px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .paywall-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 7px; color: var(--ink-muted); font-size: 12px; }
 .paywall-note p { margin: 0; }
+.stripe-lock-notice { display: flex; align-items: center; gap: 7px; margin: 10px 0; color: var(--ink-muted); font-size: 11px; line-height: 1.5; }
 .plan-form { display: grid; gap: 9px; margin-top: 16px; }
 .plan-form input { width: 100%; }
 .draft-item { margin: 8px 0; color: #53645c; font-size: 12px; overflow-wrap: anywhere; }

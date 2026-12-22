@@ -4,15 +4,28 @@ const STOP_WORDS = new Set([
   "the", "and", "for", "with", "from", "that", "this", "you", "your",
   "are", "was", "have", "what", "about",
 ]);
-export async function loadLibraryKnowledge(token, libraryId) {
-  const rootEntries = await libraryApi.listEntries(token, libraryId, "all");
+export async function loadLibraryKnowledge(token, libraryId, accessible = false) {
+  let rootEntries;
+  let listNestedEntries;
+  if (accessible) {
+    const { models } = await libraryApi.getAccessible(token, libraryId);
+    rootEntries = (await Promise.all(models.map(({ modelKey }) => (
+      libraryApi.listAccessibleEntries(token, libraryId, modelKey)
+    )))).flat();
+    listNestedEntries = (parentId) => (
+      libraryApi.listAccessibleEntries(token, libraryId, "reading-spaces", parentId)
+    );
+  } else {
+    rootEntries = await libraryApi.listEntries(token, libraryId, "all");
+    listNestedEntries = (parentId) => libraryApi.listEntries(token, libraryId, "all", parentId);
+  }
   const readingSpaces = rootEntries.filter((entry) => (
     ["BOOK", "PAPER", "ARTICLE"].includes(entry.entryType)
   ));
   const nestedEntries = await Promise.all(readingSpaces.map(async (readingSpace) => {
-    const sections = await libraryApi.listEntries(token, libraryId, "all", readingSpace.id);
+    const sections = await listNestedEntries(readingSpace.id);
     const sectionEntries = await Promise.all(sections.map(async (section) => (
-      libraryApi.listEntries(token, libraryId, "all", section.id)
+      listNestedEntries(section.id)
     )));
     return sections.flatMap((section, index) => [
       { ...section, sourceTitle: readingSpace.title },
